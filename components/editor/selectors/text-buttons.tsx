@@ -3,12 +3,19 @@ import { useEditor, EditorBubbleItem } from "novel";
 import {
   BoldIcon,
   ItalicIcon,
-  UnderlineIcon,
   StrikethroughIcon,
   CodeIcon,
 } from "lucide-react";
 import type { SelectorItem } from "./node-selector";
 import { Button } from "../ui/button";
+import { toolbarIconButton } from "./toolbar";
+
+const labels: Record<string, string> = {
+  bold: "Bold",
+  italic: "Italic",
+  strike: "Strikethrough",
+  code: "Code",
+};
 
 export const TextButtons = () => {
   const { editor } = useEditor();
@@ -27,12 +34,6 @@ export const TextButtons = () => {
       icon: ItalicIcon,
     },
     {
-      name: "underline",
-      isActive: (editor) => editor?.isActive("underline") || false,
-      command: (editor) => editor?.chain().focus().toggleUnderline().run(),
-      icon: UnderlineIcon,
-    },
-    {
       name: "strike",
       isActive: (editor) => editor?.isActive("strike") || false,
       command: (editor) => editor?.chain().focus().toggleStrike().run(),
@@ -46,7 +47,7 @@ export const TextButtons = () => {
     },
   ];
   return (
-    <div className="flex">
+    <div className="flex items-center gap-0.5">
       {items.map((item, index) => (
         <EditorBubbleItem
           key={index}
@@ -56,14 +57,16 @@ export const TextButtons = () => {
         >
           <Button
             size="sm"
-            className="rounded-none"
             variant="ghost"
+            aria-label={labels[item.name]}
+            title={labels[item.name]}
+            aria-pressed={item.isActive(editor)}
+            className={cn(
+              toolbarIconButton,
+              item.isActive(editor) && "bg-accent text-brand hover:text-brand"
+            )}
           >
-            <item.icon
-              className={cn("h-4 w-4", {
-                "text-blue-500": item.isActive(editor),
-              })}
-            />
+            <item.icon className="h-4 w-4" />
           </Button>
         </EditorBubbleItem>
       ))}

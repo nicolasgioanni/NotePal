@@ -8,9 +8,10 @@ body,
   height: 100%;
 }
 
-/* width */
+/* Size: the width of an up-and-down bar, the height of a sideways one. */
 ::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
 
 /* Track */
@@ -25,27 +26,37 @@ body,
 }
 
 @layer base {
+  /* Notion-inspired palette: warm near-black text on white, an off-white
+     sidebar, hairline warm-gray borders and a single blue accent. */
   :root {
     --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    --foreground: 45 8% 20%; /* #37352F */
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    --card-foreground: 45 8% 20%;
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
+    --popover-foreground: 45 8% 20%;
+    --primary: 45 8% 20%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 60 6% 94%;
+    --secondary-foreground: 45 8% 20%;
+    --muted: 60 6% 94%; /* #F1F1EF */
+    --muted-foreground: 45 2% 46%; /* #787774 */
+    --accent: 60 6% 94%;
+    --accent-foreground: 45 8% 20%;
+    --destructive: 0 79% 63%; /* #EB5757 */
+    --destructive-foreground: 0 0% 100%;
+    --border: 60 4% 91%; /* #E9E9E7 */
+    --input: 60 3% 86%;
+    --ring: 210 77% 51%;
     --radius: 0.5rem;
+
+    --sidebar: 60 11% 96.5%; /* #F7F7F5 */
+    --brand: 210 77% 51%; /* #2383E2 */
+    --brand-foreground: 0 0% 100%;
+
+    --shadow-card: 0 1px 2px rgba(15, 15, 15, 0.04);
+    --shadow-popover: 0 0 0 1px rgba(15, 15, 15, 0.05),
+      0 3px 6px rgba(15, 15, 15, 0.1), 0 9px 24px rgba(15, 15, 15, 0.2);
 
     --novel-highlight-default: #ffffff;
     --novel-highlight-purple: #f6f3f8;
@@ -59,25 +70,33 @@ body,
   }
 
   .dark {
-    --background: 20 14.3% 4.1%;
-    --foreground: 60 9.1% 97.8%;
-    --card: 20 14.3% 4.1%;
-    --card-foreground: 60 9.1% 97.8%;
-    --popover: 15 13% 6%;
-    --popover-foreground: 60 9.1% 97.8%;
-    --primary: 60 9.1% 97.8%;
-    --primary-foreground: 24 9.8% 10%;
-    --secondary: 12 6.5% 15.1%;
-    --secondary-foreground: 60 9.1% 97.8%;
-    --muted: 12 6.5% 15.1%;
-    --muted-foreground: 24 5.4% 63.9%;
-    --accent: 12 6.5% 15.1%;
-    --accent-foreground: 60 9.1% 97.8%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 60 9.1% 97.8%;
-    --border: 12 6.5% 15.1%;
-    --input: 12 6.5% 15.1%;
-    --ring: 24 5.7% 82.9%;
+    --background: 0 0% 10%; /* #191919 */
+    --foreground: 0 0% 83%;
+    --card: 0 0% 12.5%;
+    --card-foreground: 0 0% 83%;
+    --popover: 0 0% 14.5%; /* #252525 */
+    --popover-foreground: 0 0% 83%;
+    --primary: 0 0% 90%;
+    --primary-foreground: 0 0% 10%;
+    --secondary: 0 0% 16%;
+    --secondary-foreground: 0 0% 83%;
+    --muted: 0 0% 16%;
+    --muted-foreground: 0 0% 61%; /* #9B9B9B */
+    --accent: 0 0% 17%;
+    --accent-foreground: 0 0% 90%;
+    --destructive: 0 65% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 18.5%; /* #2F2F2F */
+    --input: 0 0% 24%;
+    --ring: 210 77% 51%;
+
+    --sidebar: 0 0% 12.5%; /* #202020 */
+    --brand: 210 77% 51%;
+    --brand-foreground: 0 0% 100%;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2);
+    --shadow-popover: 0 0 0 1px rgba(255, 255, 255, 0.07),
+      0 3px 6px rgba(0, 0, 0, 0.2), 0 9px 24px rgba(0, 0, 0, 0.4);
 
     --novel-highlight-default: #000000;
     --novel-highlight-purple: #3f2c4b;
@@ -96,23 +115,133 @@ body,
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+  }
+  ::selection {
+    background: hsl(var(--brand) / 0.25);
   }
 }
 
-.tiptap h1 {
-  @apply text-3xl;
-}
-
-.tiptap h2 {
-  @apply text-2xl;
-}
-
-.tiptap h3 {
-  @apply text-xl;
+@layer components {
+  /* A row in the sidebar tree and in page lists: 30px tall, quiet until
+     hovered, like Notion's page rows. */
+  .nav-row {
+    @apply flex min-h-[30px] w-full cursor-pointer select-none items-center gap-2 rounded-md px-2 py-[3px] text-sm font-medium leading-5 text-muted-foreground outline-none transition-colors hover:bg-foreground/[0.055] focus-visible:bg-foreground/[0.055];
+  }
+  .nav-row[data-active="true"] {
+    @apply bg-foreground/[0.07] text-foreground;
+  }
+  .nav-row > svg {
+    @apply h-[18px] w-[18px] shrink-0;
+  }
+  /* A row's icon as a button that opens the emoji picker. The negative
+     margin keeps it the same 18px in the row as a plain icon. */
+  .nav-row-icon {
+    @apply -m-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded outline-none transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/10 data-[state=open]:bg-foreground/10;
+  }
+  /* An emoji used as an icon: centered in its box, in the color emoji font. */
+  .emoji {
+    @apply inline-flex items-center justify-center leading-none;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji",
+      sans-serif;
+  }
+  /* Small icon button revealed when a row is hovered (always shown on touch
+     screens, which have no hover). */
+  .nav-row-action {
+    @apply flex h-5 w-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 transition hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:bg-foreground/10 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100;
+  }
+  /* A row's name while it's being renamed in place: same font and position
+     as the label (the negative margin cancels the padding), on a white field
+     with the blue focus ring. */
+  .nav-row-input {
+    @apply -mx-1 h-6 min-w-0 flex-1 cursor-text select-text rounded bg-background px-1 text-sm font-medium leading-5 text-foreground outline-none ring-1 ring-inset ring-ring/60;
+  }
+  /* The dots that fly out when the "Getting started" list is finished. */
+  .gs-burst > span {
+    @apply absolute left-1/2 top-1/2 -ml-[2.5px] -mt-[2.5px] h-[5px] w-[5px] rounded-full;
+    animation: gs-burst 800ms ease-out 150ms both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gs-burst {
+      display: none;
+    }
+  }
+  /* Small gray caption above a group of rows. */
+  .section-label {
+    @apply text-xs font-medium text-muted-foreground;
+  }
+  /* Centered content column shared by the non-editor pages. */
+  .page-container {
+    @apply mx-auto w-full max-w-4xl px-6 pb-20 pt-8 md:px-12 md:pt-12;
+  }
+  /* An AI chat answer: the typography plugin's prose, tightened to sit in
+     a conversation and coloured from the app's tokens. */
+  .chat-prose {
+    @apply prose max-w-none break-words text-[15px] leading-relaxed prose-headings:mb-2 prose-headings:mt-5 prose-headings:font-semibold prose-h1:text-xl prose-h2:text-lg prose-h3:text-base prose-p:my-2.5 prose-a:text-brand prose-a:underline-offset-2 prose-blockquote:border-border prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-muted-foreground prose-code:rounded prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:text-[85%] prose-code:font-normal prose-code:before:content-none prose-code:after:content-none prose-pre:my-3 prose-pre:rounded-lg prose-pre:bg-muted prose-pre:text-[13px] prose-pre:text-foreground prose-ol:my-2.5 prose-ul:my-2.5 prose-li:my-1 prose-table:my-0 prose-table:text-sm prose-th:border-b prose-th:border-border prose-th:text-left prose-th:font-semibold prose-td:border-b prose-td:border-border prose-hr:my-5;
+  }
+  .chat-prose > :first-child {
+    @apply mt-0;
+  }
+  .chat-prose > :last-child {
+    @apply mb-0;
+  }
+  .chat-prose pre code {
+    @apply bg-transparent p-0 text-[13px];
+  }
+  /* The AI chat's message box (a small Tiptap editor). Undoes the page
+     editor's spacing from prosemirror.css. */
+  .ProseMirror.chat-input {
+    @apply min-h-6 whitespace-pre-wrap p-0 pb-1 text-[15px] leading-6 outline-none;
+  }
+  .page-title {
+    @apply text-[32px] font-bold leading-tight tracking-[-0.01em];
+  }
 }
 
 .content {
   overflow-wrap: break-word; /* Allow long words to be broken */
   word-break: break-word; /* Break at arbitrary points if necessary (mostly for very long words) */
+}
+
+@keyframes gs-burst {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--gs-x), var(--gs-y)) scale(0.4);
+  }
+}
+
+/* Text that says the AI is working ("Thinking", "Reading the docs"): grey,
+   with a lighter band that sweeps across it from left to right. */
+.ai-working {
+  width: fit-content;
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    hsl(var(--muted-foreground) / 0.55) 40%,
+    hsl(var(--foreground)) 50%,
+    hsl(var(--muted-foreground) / 0.55) 60%
+  );
+  background-size: 300% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: ai-working 1.8s linear infinite;
+}
+@keyframes ai-working {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-working {
+    color: hsl(var(--muted-foreground));
+    background-image: none;
+    animation: none;
+  }
 }

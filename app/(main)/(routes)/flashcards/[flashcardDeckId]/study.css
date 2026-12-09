@@ -1,0 +1,139 @@
+/* Flashcard study mode: the 3D flip, the card stack motion and the
+   overview <-> study transition. Loaded only by the deck page. */
+
+/* ---- 3D flip ---------------------------------------------------------- */
+.fc-card {
+  perspective: 1600px;
+}
+.fc-card-inner {
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+.fc-card[data-flipped="true"] .fc-card-inner {
+  transform: rotateY(180deg);
+}
+.fc-face {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.fc-face-back {
+  transform: rotateY(180deg);
+}
+
+/* ---- Moving between cards --------------------------------------------- */
+/* The next card rises out of the stack; the previous one slides back on. */
+.fc-enter-next {
+  animation: fc-rise 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fc-enter-prev {
+  animation: fc-return 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* The card that was on top flies off (or sinks back for "previous"). */
+.fc-leave-next,
+.fc-leave-known {
+  animation: fc-fly-left 300ms cubic-bezier(0.4, 0, 0.7, 0.4) both;
+}
+.fc-leave-learning {
+  animation: fc-fly-right 300ms cubic-bezier(0.4, 0, 0.7, 0.4) both;
+}
+.fc-leave-prev {
+  animation: fc-sink 200ms ease-out both;
+}
+.fc-pop {
+  animation: fc-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes fc-rise {
+  from {
+    transform: translateY(10px) scale(0.95);
+  }
+}
+@keyframes fc-return {
+  from {
+    opacity: 0;
+    transform: translateX(-40%) rotate(-6deg);
+  }
+}
+@keyframes fc-fly-left {
+  from {
+    transform: translateX(var(--fc-from-x, 0px));
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-55%) rotate(-8deg);
+  }
+}
+@keyframes fc-fly-right {
+  from {
+    transform: translateX(var(--fc-from-x, 0px));
+  }
+  to {
+    opacity: 0;
+    transform: translateX(55%) rotate(8deg);
+  }
+}
+@keyframes fc-sink {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+}
+@keyframes fc-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+/* ---- Overview <-> study (View Transitions API) ------------------------ */
+/* The small deck in the overview and the big one in study mode share a
+   name, so the browser morphs one into the other. */
+::view-transition-group(flashcard-deck) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(flashcard-deck),
+::view-transition-new(flashcard-deck) {
+  height: 100%;
+  object-fit: fill;
+}
+/* Everything else: the page being left fades back, the new one fades in. */
+html[data-deck-transition]::view-transition-old(root) {
+  animation: fc-page-out 200ms ease-in both;
+}
+html[data-deck-transition]::view-transition-new(root) {
+  animation: fc-page-in 300ms 80ms ease-out both;
+}
+@keyframes fc-page-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+@keyframes fc-page-in {
+  from {
+    opacity: 0;
+    transform: scale(1.01);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-card-inner {
+    transition: none;
+  }
+  .fc-enter-next,
+  .fc-enter-prev,
+  .fc-leave-next,
+  .fc-leave-learning,
+  .fc-leave-known,
+  .fc-leave-prev,
+  .fc-pop {
+    animation: none;
+  }
+  .fc-leave-next,
+  .fc-leave-learning,
+  .fc-leave-known,
+  .fc-leave-prev {
+    display: none;
+  }
+}

@@ -1,0 +1,200 @@
+/* Code blocks: Shiki puts both themes' colours on every token as CSS
+   variables. Use the light ones, or the dark ones under .dark. */
+.docs-code pre {
+  margin: 0;
+  background: transparent !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+.docs-code code {
+  font-family: inherit;
+}
+.docs-code span {
+  color: var(--shiki-light);
+}
+.dark .docs-code span {
+  color: var(--shiki-dark);
+}
+
+/* Headings stop below the sticky header when linked to. */
+.docs-content :is(h2, h3)[id] {
+  scroll-margin-top: 7.5rem;
+}
+
+/* A heading is a link to itself; the link icon shows on hover or focus. */
+.docs-heading > a {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+  outline: none;
+}
+.docs-heading > a > svg {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-left: 0.4em;
+  vertical-align: -0.1em;
+  color: hsl(var(--muted-foreground));
+  opacity: 0;
+  transition: opacity 150ms;
+}
+.docs-heading > a:hover > svg,
+.docs-heading > a:focus-visible > svg {
+  opacity: 1;
+}
+
+/* Numbered steps: the number in a circle, and a line down to the next. */
+.docs-steps {
+  list-style: none;
+  margin: 1.25rem 0;
+  padding: 0;
+  counter-reset: docs-step;
+}
+.docs-steps > li {
+  position: relative;
+  margin: 0;
+  padding: 0 0 1.25rem 2.5rem;
+  counter-increment: docs-step;
+}
+.docs-steps > li:last-child {
+  padding-bottom: 0;
+}
+.docs-steps > li::before {
+  content: counter(docs-step);
+  position: absolute;
+  left: 0;
+  top: -0.05rem;
+  display: flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.docs-steps > li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(0.75rem - 0.5px);
+  top: 1.85rem;
+  bottom: 0.3rem;
+  width: 1px;
+  background: hsl(var(--border));
+}
+.docs-steps > li > :first-child {
+  margin-top: 0;
+}
+.docs-steps > li > :last-child {
+  margin-bottom: 0;
+}
+
+/* A note set apart from the text. */
+.docs-callout {
+  display: flex;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+  background: hsl(var(--muted) / 0.4);
+}
+.docs-callout > svg {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.2rem;
+  color: hsl(var(--muted-foreground));
+}
+.docs-callout[data-kind="warning"] {
+  border-color: rgb(245 158 11 / 0.35);
+  background: rgb(245 158 11 / 0.08);
+}
+.docs-callout[data-kind="warning"] > svg {
+  color: rgb(217 119 6);
+}
+.docs-callout > div {
+  min-width: 0;
+}
+.docs-callout > div > :first-child {
+  margin-top: 0;
+}
+.docs-callout > div > :last-child {
+  margin-bottom: 0;
+}
+
+/* While the Ask AI panel is open beside the page (ask-panel.tsx), the page
+   gives it its width, which can be dragged. When what is left is too narrow
+   for the widest layout ("tight"), the list of headings steps aside and an
+   endpoint's examples go under its fields, as they do on a narrow screen. */
+@media (min-width: 1280px) {
+  /* Makes room at the pace the panel slides in and out. */
+  .docs-body {
+    transition: padding-right 200ms ease-in-out;
+  }
+  html[data-docs-ask] .docs-body {
+    padding-right: var(--docs-ask-width, 400px);
+  }
+  html[data-docs-ask-dragging] .docs-body {
+    transition: none;
+  }
+  html[data-docs-ask="tight"] .docs-toc,
+  html[data-docs-ask="tight"] .docs-wide-only {
+    display: none;
+  }
+  html[data-docs-ask="tight"] .docs-narrow-only {
+    display: block;
+  }
+  html[data-docs-ask="tight"] .docs-endpoint {
+    flex-direction: column;
+  }
+  html[data-docs-ask="tight"] .docs-examples {
+    position: static;
+    width: auto;
+    max-height: none;
+    margin-top: 2.5rem;
+    overflow: visible;
+  }
+}
+
+/* A line that opens to show more (blocks.tsx, Details). */
+.docs-details {
+  margin: 1rem 0;
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.5rem;
+}
+.docs-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: hsl(var(--foreground));
+  cursor: pointer;
+  list-style: none;
+  border-radius: 0.5rem;
+}
+.docs-details > summary::-webkit-details-marker {
+  display: none;
+}
+.docs-details > summary:hover {
+  background: hsl(var(--foreground) / 0.03);
+}
+.docs-details > summary > svg {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  color: hsl(var(--muted-foreground));
+  transition: transform 150ms;
+}
+.docs-details[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.docs-details > div {
+  padding: 0 0.875rem 0.5rem 2.25rem;
+}
+.docs-details > div > :first-child {
+  margin-top: 0.25rem;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Flashcard, FlashcardDeck } from "@/models/types";
+import { Flashcard } from "@/models/types";
 import {
   Dialog,
   DialogContent,
@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dialog";
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
@@ -21,17 +20,12 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
-import { Loader2, Pencil, Plus } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  createFlashcard,
-  deleteFlashcard,
-  updateFlashcard,
-} from "@/db/firebase/flashcards";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useFlashcardMutations } from "@/hooks/use-mutations";
 
 interface EditFlashcardButtonProps {
   deckId: string;
@@ -45,31 +39,21 @@ export const EditFlashcardButton = ({
   const [newFront, setNewFront] = useState(flashcard.front);
   const [newBack, setNewBack] = useState(flashcard.back);
   const [isOpen, setIsOpen] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const { update, remove } = useFlashcardMutations(deckId);
 
   const handleEditFlashcard = () => {
-    updateFlashcard(deckId, flashcard.id, {
+    update({
+      id: flashcard.id,
       front: newFront,
       back: newBack,
-    }).catch((error) => {
-      console.error(error);
     });
     setIsOpen(false);
   };
 
-  const handleDelete = async () => {
-    setIsDeleting(true);
-    await deleteFlashcard(deckId, flashcard.id)
-      .then(() => {
-        setIsOpen(false);
-      })
-      .catch((error) => {
-        console.error(error);
-      })
-      .finally(() => {
-        setIsDeleting(false);
-      });
+  const handleDelete = () => {
+    remove(flashcard.id);
+    setIsOpen(false);
   };
 
   if (!isDesktop) {
@@ -82,7 +66,7 @@ export const EditFlashcardButton = ({
           <Button
             variant="ghost"
             size="hug"
-            className="p-1.5 text-muted-foreground hover:text-primary/80"
+            className="h-7 w-7 text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"
           >
             <Pencil className="w-4 h-4" />
           </Button>
@@ -111,7 +95,6 @@ export const EditFlashcardButton = ({
                 placeholder="eg. 'Spider-man's real name'"
                 className="resize-none bg-transparent"
                 value={newFront}
-                disabled={isDeleting}
                 onChange={(e) => {
                   setNewFront(e.target.value);
                 }}
@@ -129,7 +112,6 @@ export const EditFlashcardButton = ({
                 placeholder="eg. 'Peter Parker'"
                 className="resize-none bg-transparent"
                 value={newBack}
-                disabled={isDeleting}
                 onChange={(e) => {
                   setNewBack(e.target.value);
                 }}
@@ -139,25 +121,18 @@ export const EditFlashcardButton = ({
           <DrawerFooter className="w-full mt-3">
             <Button
               type="submit"
-              disabled={isDeleting}
-              className="w-full gap-x-1.5 bg-red-600 hover:bg-red-600/90 text-white"
-              onClick={async () => {
-                await handleDelete();
+              variant="outline"
+            className="w-full gap-x-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => {
+                handleDelete();
               }}
             >
-              {isDeleting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Deleting</span>
-                </>
-              ) : (
-                "Delete"
-              )}
+              Delete
             </Button>
             <Button
               type="submit"
               className="w-full gap-x-1.5"
-              disabled={!newFront || !newBack || isDeleting}
+              disabled={!newFront || !newBack}
               onClick={() => {
                 handleEditFlashcard();
               }}
@@ -179,7 +154,7 @@ export const EditFlashcardButton = ({
         <Button
           variant="ghost"
           size="hug"
-          className="p-1.5 text-muted-foreground hover:text-primary/80"
+          className="h-7 w-7 text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"
         >
           <Pencil className="w-4 h-4" />
         </Button>
@@ -209,7 +184,6 @@ export const EditFlashcardButton = ({
               placeholder="eg. 'Spider-man's real name'"
               className="resize-none bg-transparent"
               value={newFront}
-              disabled={isDeleting}
               onChange={(e) => {
                 setNewFront(e.target.value);
               }}
@@ -227,7 +201,6 @@ export const EditFlashcardButton = ({
               placeholder="eg. 'Peter Parker'"
               className="resize-none bg-transparent"
               value={newBack}
-              disabled={isDeleting}
               onChange={(e) => {
                 setNewBack(e.target.value);
               }}
@@ -237,25 +210,18 @@ export const EditFlashcardButton = ({
         <DialogFooter className="w-full mt-3">
           <Button
             type="submit"
-            disabled={isDeleting}
-            className="w-full gap-x-1.5 bg-red-600 hover:bg-red-600/90 text-white"
-            onClick={async () => {
-              await handleDelete();
+            variant="outline"
+            className="w-full gap-x-1.5 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => {
+              handleDelete();
             }}
           >
-            {isDeleting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Deleting</span>
-              </>
-            ) : (
-              "Delete"
-            )}
+            Delete
           </Button>
           <Button
             type="submit"
             className="w-full gap-x-1.5"
-            disabled={!newFront || !newBack || isDeleting}
+            disabled={!newFront || !newBack}
             onClick={() => {
               handleEditFlashcard();
             }}

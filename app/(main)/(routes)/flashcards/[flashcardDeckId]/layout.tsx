@@ -1,19 +1,22 @@
 "use client";
 
-import { useParams, redirect } from "next/navigation";
-import { useFlashcardDeckById } from "@/hooks/use-flashcard-deck-by-id";
+import { useParams } from "next/navigation";
+import { useFlashcardDeckById } from "@/hooks/use-live-data";
+import { ItemGate } from "@/components/item-gate";
 
 const FlashcardDeckLayout = ({ children }: { children: React.ReactNode }) => {
-  const params = useParams();
-  const { flashcardDeck, isLoading, error } = useFlashcardDeckById(
-    params.flashcardDeckId as string
+  const deckId = useParams().flashcardDeckId as string;
+  const { flashcardDeck, isLoading } = useFlashcardDeckById(deckId);
+
+  return (
+    <ItemGate
+      id={deckId}
+      found={!!flashcardDeck}
+      isLoading={isLoading}
+    >
+      <main className="min-h-full flex justify-center">{children}</main>
+    </ItemGate>
   );
-
-  if (!flashcardDeck && !isLoading) {
-    redirect("/dashboard");
-  }
-
-  return <main className="min-h-full flex justify-center">{children}</main>;
 };
 
 export default FlashcardDeckLayout;

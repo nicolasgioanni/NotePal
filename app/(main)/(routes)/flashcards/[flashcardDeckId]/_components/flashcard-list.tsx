@@ -1,44 +1,48 @@
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { FlashcardDeck } from "@/models/types";
-import { Pencil, Plus, Trash } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { EditFlashcardButton } from "./edit-flashcard-button";
 
 interface FlashcardDeckListProps {
   initialData: FlashcardDeck;
+  /** When false the backs are blurred, so the list doesn't spoil a session. */
+  showAnswers: boolean;
 }
 
-export const FlashcardList = ({ initialData }: FlashcardDeckListProps) => {
+export const FlashcardList = ({
+  initialData,
+  showAnswers,
+}: FlashcardDeckListProps) => {
   if (!initialData.id) return <FlashcardList.Skeleton />;
 
   const { flashcards, id } = initialData;
 
   return (
-    <div className="flex flex-col gap-y-4">
+    <div className="flex flex-col divide-y overflow-hidden rounded-lg border">
       {flashcards.map((flashcard) => (
         <div
           key={flashcard.id}
-          className="p-6 border rounded-lg flex shadow-md group"
+          className="group flex px-4 py-3 transition-colors hover:bg-sidebar"
         >
           <div className="flex w-full">
-            <h3 className="text-sm sm:text-base md:text-lg font-medium w-1/2 text-primary/80 text-wrap">
+            <h3 className="w-1/2 text-wrap text-sm font-medium">
               {flashcard.front}
             </h3>
             <Separator
               orientation="vertical"
               className="mx-4"
             />
-            <p className="text-sm sm:text-base md:text-lg text-muted-foreground w-1/2 content ">
+            <p
+              aria-hidden={!showAnswers}
+              className={cn(
+                "content w-1/2 text-sm text-muted-foreground transition-[filter] duration-200 motion-reduce:transition-none",
+                !showAnswers && "select-none blur-[5px]"
+              )}
+            >
               {flashcard.back}
             </p>
-            <div className="flex items-start gap-x-1 ml-1 ">
+            <div className="-my-1 ml-1 flex items-start gap-x-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100">
               <EditFlashcardButton
                 deckId={id}
                 flashcard={flashcard}
@@ -53,10 +57,10 @@ export const FlashcardList = ({ initialData }: FlashcardDeckListProps) => {
 
 FlashcardList.Skeleton = function FlashcardListSkeleton() {
   return (
-    <div className="flex flex-col gap-y-4 mt-4">
-      <Skeleton className="h-[78px] w-full" />
-      <Skeleton className="h-[78px] w-full" />
-      <Skeleton className="h-[78px] w-full" />
+    <div className="mt-4 flex flex-col gap-y-2">
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-11 w-full" />
     </div>
   );
 };

@@ -1,19 +1,14 @@
-import Image from "next/image";
-import { Inter } from "next/font/google";
+import Link from "next/link";
+import { inter as font } from "@/lib/fonts";
 
 import { cn } from "@/lib/utils";
-
-const font = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800", "900"],
-});
 
 export const Logo = () => {
   return (
     <div className="flex items-center gap-x-2">
-      <a href="/">
-        <p className={cn("font-extrabold text-2xl", font.className)}>NotePal</p>
-      </a>
+      <Link href="/">
+        <p className={cn("text-xl font-bold tracking-tight", font.className)}>NotePal</p>
+      </Link>
     </div>
   );
 };

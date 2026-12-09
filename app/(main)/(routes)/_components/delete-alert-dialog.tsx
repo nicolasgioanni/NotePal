@@ -10,59 +10,48 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Loader2 } from "lucide-react";
-import { useState } from "react";
 
 interface DeleteAlertDialogProps {
   open: boolean;
   onClose: () => void;
   onConfirm: () => void;
+  title?: string;
+  description?: string;
+  confirmLabel?: string;
 }
 
+/** Asks before deleting something for good (moving to the trash doesn't ask). */
 export function DeleteAlertDialog({
   open,
   onClose,
   onConfirm,
+  title = "Delete permanently?",
+  description = "This can't be undone. It will be deleted forever, with everything inside it.",
+  confirmLabel = "Delete",
 }: DeleteAlertDialogProps) {
-  const [isDeleting, setIsDeleting] = useState(false);
-
   return (
-    <AlertDialog open={open}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(isOpen) => !isOpen && onClose()}
+    >
       <AlertDialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
         <AlertDialogHeader>
-          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This action cannot be undone. This will permanently delete the the
-            data and all of its contents <b>forever</b>.
-          </AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          {isDeleting ? (
-            <Loader2 className="w-6 h-6 text-muted-foreground animate-spin my-2 mr-2" />
-          ) : (
-            <>
-              <AlertDialogCancel
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onClose();
-                }}
-                disabled={isDeleting}
-              >
-                Cancel
-              </AlertDialogCancel>
-              <AlertDialogAction
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsDeleting(true);
-                  onConfirm();
-                }}
-                className="hover:bg-red-600 hover:text-white"
-                disabled={isDeleting}
-              >
-                Delete
-              </AlertDialogAction>
-            </>
-          )}
+          <AlertDialogCancel onClick={(e) => e.stopPropagation()}>
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            onClick={(e) => {
+              e.stopPropagation();
+              onConfirm();
+            }}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          >
+            {confirmLabel}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

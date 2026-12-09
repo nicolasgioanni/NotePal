@@ -1,0 +1,76 @@
+/* The setup screen's card stack: each card drops onto the pile in turn. */
+
+@keyframes demo-card-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-48px) rotate(var(--demo-tilt-from)) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(4px) rotate(var(--demo-tilt)) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(var(--demo-tilt)) scale(1);
+  }
+}
+
+@keyframes demo-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes demo-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes demo-check {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.demo-stack {
+  animation: demo-float 3s ease-in-out infinite;
+}
+
+.demo-card {
+  transform: rotate(var(--demo-tilt));
+  animation: demo-card-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.demo-line {
+  transform-origin: left;
+  animation: demo-line 0.5s ease-out both;
+}
+
+.demo-check {
+  animation: demo-check 0.3s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-stack,
+  .demo-card,
+  .demo-line,
+  .demo-check {
+    animation: none;
+  }
+}

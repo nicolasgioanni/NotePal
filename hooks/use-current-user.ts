@@ -5,3 +5,5 @@ export const useCurrentUser = () => {
 
   return session.data?.user;
 };
+
+export const NOT_AUTHENTICATED = new Error("User not authenticated");

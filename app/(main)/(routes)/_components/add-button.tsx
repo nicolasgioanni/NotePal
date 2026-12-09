@@ -1,24 +1,24 @@
 "use client";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { createDocument } from "@/db/firebase/document";
 import {
   FilePlus,
   FolderPlus,
-  Plus,
-  PlusCircle,
+  Mic,
+  Upload,
   WandSparkles,
   Zap,
 } from "lucide-react";
-import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { createFolder } from "@/db/firebase/folder";
+import { useCreateDocument, useCreateFolder } from "@/hooks/use-mutations";
+import { useImport } from "@/hooks/use-import";
+import { useLecture } from "@/hooks/use-lecture";
 
 interface AddButtonProps {
   button: React.ReactNode;
@@ -26,33 +26,17 @@ interface AddButtonProps {
 
 export const AddButton = ({ button }: AddButtonProps) => {
   const router = useRouter();
+  const createDocument = useCreateDocument();
+  const createFolder = useCreateFolder();
+  const openImport = useImport((store) => store.onOpen);
+  const openLecture = useLecture((store) => store.onOpen);
 
-  const handleCreateDocument = async () => {
-    const promise = createDocument()
-      .then((docId) => {
-        router.push(`/documents/${docId}`);
-      })
-      .catch((error) => {
-        console.error(error);
-      });
-
-    toast.promise(promise, {
-      loading: "Creating a new note...",
-      success: "Note created!",
-      error: "Failed to create a new note.",
-    });
+  const handleCreateDocument = () => {
+    createDocument();
   };
 
   const handleCreateFolder = () => {
-    const promise = createFolder().catch((error) => {
-      console.error(error);
-    });
-
-    toast.promise(promise, {
-      loading: "Creating a new folder...",
-      success: "Folder created!",
-      error: "Failed to create a new folder.",
-    });
+    createFolder();
   };
 
   return (
@@ -61,7 +45,7 @@ export const AddButton = ({ button }: AddButtonProps) => {
       <DropdownMenuContent
         align="start"
         side="right"
-        className="text-muted-foreground"
+        className="w-52"
         onCloseAutoFocus={(e) => e.preventDefault()}
       >
         <DropdownMenuGroup>
@@ -69,31 +53,46 @@ export const AddButton = ({ button }: AddButtonProps) => {
             className="cursor-pointer"
             onClick={handleCreateFolder}
           >
-            <FolderPlus className="mr-2 h-4 w-4" />
-            <span>New Folder</span>
+            <FolderPlus className="mr-2 h-4 w-4 text-muted-foreground" />
+            <span>New folder</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             className="cursor-pointer"
             onClick={handleCreateDocument}
           >
-            <FilePlus className="mr-2 h-4 w-4" />
-            <span>Blank Document</span>
+            <FilePlus className="mr-2 h-4 w-4 text-muted-foreground" />
+            <span>Blank document</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             className="cursor-pointer"
             onClick={() => router.push("/flashcards/create")}
           >
-            <Zap className="mr-2 h-4 w-4" />
-            <span>New Flashcards</span>
+            <Zap className="mr-2 h-4 w-4 text-muted-foreground" />
+            <span>New flashcards</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             className="cursor-pointer"
             onClick={() => router.push("/quiz/create")}
           >
-            <WandSparkles className="mr-2 h-4 w-4" />
-            <span>New Quiz</span>
+            <WandSparkles className="mr-2 h-4 w-4 text-muted-foreground" />
+            <span>New quiz</span>
           </DropdownMenuItem>
         </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="cursor-pointer"
+          onClick={() => openImport()}
+        >
+          <Upload className="mr-2 h-4 w-4 text-muted-foreground" />
+          <span>Import</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          className="cursor-pointer"
+          onClick={() => openLecture()}
+        >
+          <Mic className="mr-2 h-4 w-4 text-muted-foreground" />
+          <span>Record lecture</span>
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

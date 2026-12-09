@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 
 //ui imports
 import { Logo } from "@/components/logo";
-import { ModeToggle } from "@/components/mode-toggle";
 
 export const Navbar = () => {
   const isScrolled = useScrollTop();

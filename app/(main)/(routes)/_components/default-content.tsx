@@ -3,36 +3,15 @@
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { PlusCircle } from "lucide-react";
-import { useAuthState } from "react-firebase-hooks/auth";
-import { auth } from "@/db/firebase/config";
-import { doc, setDoc, collection } from "firebase/firestore";
-import { db } from "@/db/firebase/config";
-import { Document } from "@/models/types";
-import { toast } from "sonner";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useRouter } from "next/navigation";
-import { defaultEditorContent } from "@/lib/content";
-import { createDocument } from "@/db/firebase/document";
 import { useCurrentUser } from "@/hooks/use-current-user";
+import { useCreateDocument } from "@/hooks/use-mutations";
 
 export function DefaultContent() {
-  const router = useRouter();
   const user = useCurrentUser();
+  const createDocument = useCreateDocument();
 
   const handleCreateDocument = () => {
-    const promise = createDocument()
-      .then((docId) => {
-        router.push(`/documents/${docId}`);
-      })
-      .catch((error) => {
-        console.error(error);
-      });
-
-    toast.promise(promise, {
-      loading: "Creating a new note...",
-      success: "Note created!",
-      error: "Failed to create a new note.",
-    });
+    createDocument();
   };
 
   return (
@@ -51,16 +30,13 @@ export function DefaultContent() {
         alt="Logo"
         className="hidden dark:block"
       />
-      <h2 className="text-lg font-medium">
+      <h2 className="text-lg font-semibold">
         <div>
           Welcome to {user?.name}
           &apos;s NotePal
         </div>
       </h2>
-      <Button
-        variant="secondary"
-        onClick={handleCreateDocument}
-      >
+      <Button onClick={handleCreateDocument}>
         <PlusCircle className="h-4 w-4 mr-2" />
         Create a note
       </Button>

@@ -1,21 +1,22 @@
 "use client";
-import { Document, Folder } from "@/models/types";
+import { Document } from "@/models/types";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
-import { db } from "@/db/firebase/config";
-import { auth } from "@/db/firebase/config";
-import { useAuthState } from "react-firebase-hooks/auth";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { FileIcon } from "lucide-react";
 import { DocumentItem } from "./document-item";
 import { FolderItem } from "./_sidebar/folder-item";
 import { FlashcardDeckItem } from "./flashcard-deck-item";
-import { useDocuments } from "@/hooks/use-documents";
-import { useFolders } from "@/hooks/use-folders";
-import { useFlashcardDecks } from "@/hooks/use-flashcard-decks";
-import { useQuizzes } from "@/hooks/use-quizzes";
+import { useDocuments, useFolders, useFlashcardDecks, useQuizzes } from "@/hooks/use-live-data";
 import { QuizItem } from "./quiz-item";
+import { compareKeys, orderKey } from "@/lib/order";
+import type { TreeEntity } from "@/lib/query-keys";
+import {
+  FolderContents,
+  RootDropZone,
+  SortableRow,
+  type RowPlace,
+  type Sibling,
+} from "./_sidebar/sidebar-dnd";
 
 interface DocumentsListProps {
   parentFolderId?: string;
@@ -60,6 +61,42 @@ export const DocumentsList = ({
     }));
   };
 
+  // Folders, notes, decks and quizzes share one order (see lib/order.ts),
+  // which is what drag and drop changes.
+  const siblings: Sibling[] = (
+    [
+      ["folders", folders],
+      ["documents", documents],
+      ["flashcardDecks", flashcardDecks],
+      ["quizzes", quizzes],
+    ] as [TreeEntity, { id?: string; order?: string }[]][]
+  )
+    .flatMap(([entity, items]) =>
+      items.map((item) => ({
+        entity,
+        id: item.id!,
+        key: orderKey(entity, item),
+      }))
+    )
+    .sort((a, b) => compareKeys(a.key, b.key) || compareKeys(a.id, b.id));
+  const positions = new Map(siblings.map((row, index) => [row.id, index]));
+
+  /** Where a row is in the tree, for <SortableRow>. */
+  const place = (entity: TreeEntity, id?: string): RowPlace => ({
+    entity,
+    id: id!,
+    parentFolderId: parentFolderId ?? null,
+    level,
+    siblings,
+    index: positions.get(id!) ?? 0,
+  });
+
+  // Rows aren't <Link>s (they contain their own menu buttons), so prefetch
+  // the whole page on hover to make the click feel instant.
+  const onPrefetch = (path: string, id?: string) => {
+    if (id) router.prefetch(`/${path}/${id}`, { kind: "full" });
+  };
+
   const onRedirect = (path: string, documentId?: string) => {
     if (!documentId) return;
 
@@ -73,7 +110,7 @@ export const DocumentsList = ({
     quizzesLoading
   ) {
     return (
-      <div className="flex flex-col gap-y-2">
+      <div className="flex flex-col gap-y-[3px]">
         <DocumentItem.Skeleton level={level} />
         {level === 0 && (
           <>
@@ -86,19 +123,16 @@ export const DocumentsList = ({
   }
 
   return (
-    <div className="flex flex-col gap-y-2">
+    <div className="flex flex-col gap-y-[3px]">
       <p
-        style={{
-          marginLeft: level ? `${level * 12}px` : undefined,
-        }}
+        style={{ paddingLeft: `${8 + level * 14}px` }}
         className={cn(
-          "hidden text-sm font-medium text-muted-foreground px-4",
+          "hidden py-1 text-sm font-medium text-muted-foreground/60",
           folders.length === 0 &&
             documents.length === 0 &&
             flashcardDecks.length === 0 &&
             quizzes.length === 0 &&
-            "block text-muted-foreground/65",
-          !parentFolderId && "px-0 mt-1"
+            "block"
         )}
       >
         {folders.length === 0 &&
@@ -106,62 +140,94 @@ export const DocumentsList = ({
         flashcardDecks.length === 0 &&
         quizzes.length === 0 &&
         !parentFolderId
-          ? "You don't have any documents yet."
-          : "Empty"}
+          ? "No documents yet"
+          : "No pages inside"}
       </p>
-      {folders.map((folder) => (
-        <div
-          key={folder.id}
-          className="flex flex-col gap-y-2"
-        >
-          <FolderItem
-            id={folder.id!}
-            label={folder.title}
-            onClick={() => onExpand(folder.id)}
-            expanded={expanded[folder.id!]}
-            level={level}
-          />
-          <div className={cn("hidden", expanded[folder.id!] && "block")}>
-            <DocumentsList
-              parentFolderId={folder.id}
-              level={level + 1}
-            />
+      {[
+        ...folders.map((folder) => (
+          <div
+            key={folder.id}
+            className="flex flex-col gap-y-[3px]"
+          >
+            <SortableRow
+              {...place("folders", folder.id)}
+              expanded={expanded[folder.id!]}
+              onOpen={() =>
+                setExpanded((prev) => ({ ...prev, [folder.id!]: true }))
+              }
+            >
+              <FolderItem
+                id={folder.id!}
+                label={folder.title}
+                icon={folder.icon}
+                onClick={() => onExpand(folder.id)}
+                expanded={expanded[folder.id!]}
+                level={level}
+              />
+            </SortableRow>
+            <div className={cn("hidden", expanded[folder.id!] && "block")}>
+              <FolderContents {...place("folders", folder.id)}>
+                <DocumentsList
+                  parentFolderId={folder.id}
+                  level={level + 1}
+                />
+              </FolderContents>
+            </div>
           </div>
-        </div>
-      ))}
-      {documents.map((document) => (
-        <div key={document.id}>
-          <DocumentItem
-            id={document.id as string}
-            label={document.title}
-            onClick={() => onRedirect("documents", document.id)}
-            active={params.documentId === document.id}
-            level={level}
-          />
-        </div>
-      ))}
-      {flashcardDecks.map((deck) => (
-        <div key={deck.id}>
-          <FlashcardDeckItem
-            id={deck.id as string}
-            label={deck.title}
-            onClick={() => onRedirect("flashcards", deck.id)}
-            active={params.flashcardDeckId === deck.id}
-            level={level}
-          />
-        </div>
-      ))}
-      {quizzes.map((quiz) => (
-        <div key={quiz.id}>
-          <QuizItem
-            id={quiz.id as string}
-            label={quiz.title}
-            onClick={() => onRedirect("quiz", quiz.id)}
-            active={params.quizId === quiz.id}
-            level={level}
-          />
-        </div>
-      ))}
+        )),
+        ...documents.map((document) => (
+          <SortableRow
+            key={document.id}
+            {...place("documents", document.id)}
+          >
+            <DocumentItem
+              id={document.id as string}
+              label={document.title}
+              icon={document.icon}
+              onClick={() => onRedirect("documents", document.id)}
+              onPrefetch={() => onPrefetch("documents", document.id)}
+              active={params.documentId === document.id}
+              level={level}
+            />
+          </SortableRow>
+        )),
+        ...flashcardDecks.map((deck) => (
+          <SortableRow
+            key={deck.id}
+            {...place("flashcardDecks", deck.id)}
+          >
+            <FlashcardDeckItem
+              id={deck.id as string}
+              label={deck.title}
+              icon={deck.icon}
+              onClick={() => onRedirect("flashcards", deck.id)}
+              onPrefetch={() => onPrefetch("flashcards", deck.id)}
+              active={params.flashcardDeckId === deck.id}
+              level={level}
+            />
+          </SortableRow>
+        )),
+        ...quizzes.map((quiz) => (
+          <SortableRow
+            key={quiz.id}
+            {...place("quizzes", quiz.id)}
+          >
+            <QuizItem
+              id={quiz.id as string}
+              label={quiz.title}
+              icon={quiz.icon}
+              onClick={() => onRedirect("quiz", quiz.id)}
+              onPrefetch={() => onPrefetch("quiz", quiz.id)}
+              active={params.quizId === quiz.id}
+              level={level}
+            />
+          </SortableRow>
+        )),
+        // In their shared order, rather than kind by kind.
+      ].sort(
+        (a, b) => (positions.get(a.key!) ?? 0) - (positions.get(b.key!) ?? 0)
+      )}
+      {level === 0 && <RootDropZone siblings={siblings} />}
     </div>
   );
 };

@@ -1,16 +1,8 @@
 "use server";
 
-import { currentUser } from "@/lib/auth";
-import { getUserById } from "./user";
-import {
-  doc,
-  getDoc,
-  collection,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-} from "firebase/firestore";
-import { db } from "./config";
+import { requireUserId } from "@/lib/auth";
+import { adminDb, userRef } from "@/lib/firebase-admin";
+import { createDeck } from "@/lib/workspace";
 import {
   FlashcardDeck,
   FlashcardDeckCreateData,
@@ -19,186 +11,66 @@ import {
   FlashcardUpdateData,
   FlashcardCreateData,
 } from "@/models/types";
-import { v4 as uuidv4 } from "uuid";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const decks = (userId: string) => userRef(userId).collection("flashcard-decks");
 
 export const createFlashcardDeck = async (data: FlashcardDeckCreateData) => {
-  const user = await currentUser();
-
-  if (!user) {
-    throw new Error("Authentication required to create flashcardDeck.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  const deckData = {
-    title: data.title,
-    parentFolderId: data.parentFolderId || null,
-    userId: user.id,
-    createdAt: new Date(),
-    flashcards: data.flashcards,
-  };
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentsCollectionRef = collection(userDocRef, "flashcard-decks");
-
-    // const embedding = await getEmbeddingForDoc(defaultData.title);
-
-    const docRefId = await addDoc(documentsCollectionRef, deckData).then(
-      async (docRef) => {
-        console.log("Flashcard deck written with ID: ", docRef.id);
-
-        return docRef.id;
-      }
-    );
-    return docRefId;
-  } catch (error) {
-    throw new Error("Failed to create a new flashcard deck");
-  }
+  return createDeck(await requireUserId(), data);
 };
 
 export const getFlashcardDeckById = async (deckId: string) => {
-  const user = await currentUser();
-  if (!user) {
-    throw new Error("Authentication required to get flashcard deck.");
+  const userId = await requireUserId();
+
+  const snapshot = await decks(userId).doc(deckId).get();
+  if (!snapshot.exists) {
+    throw new Error("Flashcard deck not found");
   }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "flashcard-decks", deckId);
-
-    const documentSnapshot = await getDoc(documentRef);
-
-    if (!documentSnapshot.exists()) {
-      throw new Error("Flashcard deck not found");
-    }
-
-    const documentData = documentSnapshot.data() as FlashcardDeck;
-
-    return JSON.stringify(documentData);
-  } catch (error) {
-    throw new Error("Failed to get flashcard deck");
-  }
+  return JSON.stringify(snapshot.data() as FlashcardDeck);
 };
 
 export const updateFlashcardDeck = async (
   deckId: string,
   data: FlashcardDeckUpdateData
 ) => {
-  const user = await currentUser();
+  const userId = await requireUserId();
 
-  if (!user) {
-    throw new Error("Authentication required to update flashcard deck.");
-  }
+  const update: FlashcardDeckUpdateData = {};
+  if (data.title !== undefined) update.title = data.title;
+  if (data.parentFolderId !== undefined)
+    update.parentFolderId = data.parentFolderId;
 
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "flashcard-decks", deckId);
-
-    await updateDoc(documentRef, { ...data });
-  } catch (error) {
-    throw new Error("Failed to update the document");
-  }
+  await decks(userId).doc(deckId).update({ ...update });
 };
 
-export const deleteFlashcardDeck = async (deckId: string) => {
-  const user = await currentUser();
-  if (!user) {
-    throw new Error("Authentication required to delete documents.");
-  }
+/** Read-modify-write of a deck's cards inside a transaction. */
+const editCards = async (
+  deckId: string,
+  edit: (cards: Flashcard[]) => Flashcard[]
+) => {
+  const userId = await requireUserId();
+  const ref = decks(userId).doc(deckId);
 
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "flashcard-decks", deckId);
-
-    await deleteDoc(documentRef);
-  } catch (error) {
-    throw new Error("Failed to delete the document");
-  }
+  await adminDb().runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    if (!snapshot.exists) {
+      throw new Error("Flashcard deck not found");
+    }
+    const cards = (snapshot.data()?.flashcards as Flashcard[]) || [];
+    tx.update(ref, { flashcards: edit(cards) });
+  });
 };
 
 export const createFlashcard = async (
   deckId: string,
   data: FlashcardCreateData
 ) => {
-  const user = await currentUser();
+  // The client may pass the id it already shows optimistically.
+  const id = data.id && UUID.test(data.id) ? data.id : crypto.randomUUID();
+  const card: Flashcard = { id, front: data.front, back: data.back };
 
-  if (!user) {
-    throw new Error("Authentication required to create flashcard.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  const newFlashcardData = {
-    id: uuidv4(),
-    front: data.front,
-    back: data.back,
-  };
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "flashcard-decks", deckId);
-    const docSnapshot = await getDoc(documentRef);
-
-    if (!docSnapshot.exists()) {
-      throw new Error("Flashcard deck not found");
-    }
-
-    const currentFlashcards =
-      (docSnapshot.data().flashcards as Flashcard[]) || [];
-
-    const updatedFlashcards = [...currentFlashcards, newFlashcardData];
-
-    await updateDoc(documentRef, { flashcards: updatedFlashcards });
-  } catch (error) {
-    throw new Error("Failed to create the flashcard");
-  }
+  await editCards(deckId, (cards) => [...cards, card]);
 };
 
 export const updateFlashcard = async (
@@ -206,82 +78,21 @@ export const updateFlashcard = async (
   flashcardId: string,
   data: FlashcardUpdateData
 ) => {
-  const user = await currentUser();
-
-  if (!user) {
-    throw new Error("Authentication required to update flashcard.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "flashcard-decks", deckId);
-    const docSnapshot = await getDoc(documentRef);
-
-    if (!docSnapshot.exists()) {
-      throw new Error("Flashcard deck not found");
-    }
-
-    const currentFlashcards =
-      (docSnapshot.data().flashcards as Flashcard[]) || [];
-
-    const updatedFlashcards = currentFlashcards.map((flashcard) => {
-      if (flashcard.id === flashcardId) {
-        return { ...flashcard, ...data };
-      }
-      return flashcard;
-    });
-
-    await updateDoc(documentRef, { flashcards: updatedFlashcards });
-  } catch (error) {
-    throw new Error("Failed to update the flashcard");
-  }
+  await editCards(deckId, (cards) =>
+    cards.map((card) =>
+      card.id === flashcardId
+        ? {
+            ...card,
+            ...(data.front !== undefined && { front: data.front }),
+            ...(data.back !== undefined && { back: data.back }),
+          }
+        : card
+    )
+  );
 };
 
 export const deleteFlashcard = async (deckId: string, flashcardId: string) => {
-  const user = await currentUser();
-
-  if (!user) {
-    throw new Error("Authentication required to delete flashcard.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "flashcard-decks", deckId);
-    const docSnapshot = await getDoc(documentRef);
-
-    if (!docSnapshot.exists()) {
-      throw new Error("Flashcard deck not found");
-    }
-
-    const currentFlashcards =
-      (docSnapshot.data().flashcards as Flashcard[]) || [];
-
-    const updatedFlashcards = currentFlashcards.filter(
-      (flashcard) => flashcard.id !== flashcardId
-    );
-
-    await updateDoc(documentRef, { flashcards: updatedFlashcards });
-  } catch (error) {
-    throw new Error("Failed to delete the flashcard");
-  }
+  await editCards(deckId, (cards) =>
+    cards.filter((card) => card.id !== flashcardId)
+  );
 };

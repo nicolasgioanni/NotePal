@@ -1,19 +1,16 @@
 "use client";
 
 import { EditorContent } from "./_components/editor-content";
-import { Separator } from "@/components/ui/separator";
 import { useParams } from "next/navigation";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Scroll } from "lucide-react";
-import { useState } from "react";
-import { ResizablePanelGroup } from "@/components/ui/resizable";
-import { useDocumentById } from "@/hooks/use-document-by-id";
+import { useDocumentById } from "@/hooks/use-live-data";
+import { useTrackOpened } from "@/hooks/use-item-state";
 
 const DocumentIdPage = () => {
   const params = useParams();
   const { document, isLoading, error } = useDocumentById(
     params.documentId as string
   );
+  useTrackOpened("documents", params.documentId as string, !!document && !document.deletedAt);
 
   return (
     <div className="flex justify-center">

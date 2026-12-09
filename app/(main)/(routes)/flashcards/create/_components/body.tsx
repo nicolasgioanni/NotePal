@@ -3,10 +3,9 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { Document } from "@/models/types";
-import { File, Plus, Loader2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { SelectNoteCommand } from "./select-note";
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
+import { NoteSourcePicker, useNoteSource } from "../../../_components/note-source";
 import { Button } from "@/components/ui/button";
 import { GalleryHorizontalEnd, Sparkles } from "lucide-react";
 import {
@@ -15,12 +14,11 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useAllDocuments } from "@/hooks/use-documents-by-user";
+import { useSettings } from "@/hooks/use-settings";
+import { ModelPicker } from "../../../ai/_components/model-picker";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 
@@ -33,14 +31,17 @@ const cardQuantityOptions = [
 ];
 
 export const Body = () => {
-  const [selectedNote, setSelectedNote] = useState<Document | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
+  // One note, several, or a folder; ?note= or ?folder= in the URL preselects.
+  const source = useNoteSource();
   const [tabValue, setTabValue] = useState("notes");
-  const [cardQuantity, setCardQuantity] = useState(
-    cardQuantityOptions.find((option) => option.value === 5)
-  );
+  // Starts at the user's default (Settings > NotePal AI) until they pick one.
+  const { settings } = useSettings();
+  const [chosenQuantity, setCardQuantity] =
+    useState<(typeof cardQuantityOptions)[number]>();
+  const cardQuantity =
+    chosenQuantity ??
+    cardQuantityOptions.find((option) => option.value === settings.flashcardCount);
   const [textareaValue, setTextareaValue] = useState("");
-  const { documents, isLoading, error } = useAllDocuments();
   const [isGenerating, setIsGenerating] = useState(false);
   const router = useRouter();
 
@@ -48,11 +49,7 @@ export const Body = () => {
     setIsGenerating(true);
     const payload =
       tabValue === "notes"
-        ? {
-            type: "note",
-            noteId: selectedNote?.id,
-            cardQuantity: cardQuantity?.value,
-          }
+        ? { ...source.payload, cardQuantity: cardQuantity?.value }
         : {
             type: "custom",
             topic: textareaValue,
@@ -67,17 +64,21 @@ export const Body = () => {
       body: JSON.stringify(payload),
     })
       .then(async (response) => {
-        setSelectedNote(null);
+        source.setIds([]);
         setTextareaValue("");
         if (!response.ok) {
-          throw new Error("Failed to generate flashcards");
+          // Show the server's message (e.g. the usage limit) when it sends one.
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body.error ?? "Failed to generate flashcards");
         }
         const data = await response.json();
         const deckId = data.deckId;
         router.push(`/flashcards/${deckId}`);
+        return data as { shortened?: boolean };
       })
       .catch((error) => {
-        console.error("Failed to generate flashcards");
+        console.error("Failed to generate flashcards", error);
+        throw error;
       })
       .finally(() => {
         setIsGenerating(false);
@@ -85,34 +86,22 @@ export const Body = () => {
 
     toast.promise(promise, {
       loading: "Generating flashcards...",
-      success: "Flashcards created!",
-      error: "Failed to create flashcards.",
+      success: (data) =>
+        data.shortened
+          ? "Flashcards created. The notes were too long to use in full, so the longest ones were shortened."
+          : "Flashcards created!",
+      error: (error: Error) =>
+        error.message || "Failed to create flashcards.",
     });
   };
 
-  useEffect(() => {
-    if (!isLoading && selectedNote) {
-      // Use find or some to check based on a property, commonly `id`
-      const noteExists = documents.some((doc) => doc.id === selectedNote.id);
-
-      if (!noteExists) {
-        setSelectedNote(null);
-      }
-    }
-  }, [documents, selectedNote, isLoading]);
-
   return (
-    <div className="flex flex-col gap-y-4 mt-4">
-      <SelectNoteCommand
-        onSelect={setSelectedNote}
-        isOpen={searchOpen}
-        setOpen={setSearchOpen}
-      />
+    <div className="mt-6 flex flex-col gap-y-4">
       <Tabs
         defaultValue={tabValue}
         onValueChange={setTabValue}
       >
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList>
           <TabsTrigger value="notes">Notes</TabsTrigger>
           <TabsTrigger value="custom">Custom</TabsTrigger>
         </TabsList>
@@ -120,24 +109,10 @@ export const Body = () => {
           className="mt-4"
           value="notes"
         >
-          <Button
-            variant="ghost"
-            className="w-full border-2 border-dotted h-24 text-muted-foreground"
+          <NoteSourcePicker
+            source={source}
             disabled={isGenerating}
-            onClick={() => setSearchOpen(true)}
-          >
-            {selectedNote ? (
-              <div className="flex items-center justify-center gap-x-2">
-                <File className="w-5 h-5" />
-                <span className="text-lg">{selectedNote.title}</span>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center gap-x-2">
-                <Plus className="w-5 h-5" />
-                <span className="text-lg">Select a note</span>
-              </div>
-            )}
-          </Button>
+          />
         </TabsContent>
         <TabsContent
           className="mt-4"
@@ -146,18 +121,18 @@ export const Body = () => {
           <Textarea
             value={textareaValue}
             onChange={(e) => setTextareaValue(e.target.value)}
-            className="w-full h-24 resize-none focus-visible:ring-primary/50"
+            className="h-24 w-full resize-none rounded-lg"
             placeholder="Type some topic. e.g. 'JavaScript'"
             disabled={isGenerating}
           />
         </TabsContent>
       </Tabs>
-      <div className="w-full flex justify-center gap-x-4">
+      <div className="flex w-full flex-wrap items-center gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="outline"
-              className="gap-x-2 text-primary/80 w-[200px]"
+              className="min-w-[140px] justify-start gap-x-2"
               disabled={isGenerating}
             >
               {cardQuantity?.icon && <cardQuantity.icon className="w-4 h-4" />}
@@ -168,36 +143,41 @@ export const Body = () => {
             className="w-[200px]"
             onCloseAutoFocus={(e) => e.preventDefault()}
           >
-            <DropdownMenuLabel className="text-muted-foreground">
+            <DropdownMenuLabel>
               Number of cards
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup className="text-muted-foreground gap-y-1">
+            <DropdownMenuGroup>
               {cardQuantityOptions.map((option) => (
                 <DropdownMenuItem
                   key={option.value}
                   onSelect={() => setCardQuantity(option)}
                   className={cn(
-                    "cursor-pointer mt-1",
+                    "cursor-pointer",
                     cardQuantity?.value === option.value &&
-                      "bg-accent text-primary"
+                      "bg-accent font-medium"
                   )}
                 >
-                  <option.icon className="w-4 h-4 mr-2" />
+                  <option.icon className="mr-2 h-4 w-4 text-muted-foreground" />
                   {option.label}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+        {/* The model that writes them: the same choice as in the chat. */}
+        <ModelPicker
+          variant="button"
+          disabled={isGenerating}
+        />
         <Button
           disabled={
-            (!selectedNote && tabValue === "notes") ||
+            (source.notes.length === 0 && tabValue === "notes") ||
             (!textareaValue && tabValue === "custom") ||
             isGenerating
           }
           onClick={handleSubmit}
-          className="gap-x-2 w-[200px] hover:ring-1 hover:ring-primary hover:ring-offset-2 transition-all duration-200"
+          className="gap-x-2"
         >
           {isGenerating ? (
             <Loader2 className="w-4 h-4 animate-spin" />

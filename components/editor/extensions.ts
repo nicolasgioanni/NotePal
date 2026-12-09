@@ -1,5 +1,4 @@
 import {
-  TiptapImage,
   TiptapLink,
   UpdatedImage,
   TaskList,
@@ -8,8 +7,12 @@ import {
   StarterKit,
   Placeholder,
   AIHighlight,
-} from "novel/extensions";
-import { UploadImagesPlugin } from "novel/plugins";
+} from "novel";
+import { Markdown } from "tiptap-markdown";
+import { Table } from "@tiptap/extension-table";
+import { TableRow } from "@tiptap/extension-table-row";
+import { TableCell } from "@tiptap/extension-table-cell";
+import { TableHeader } from "@tiptap/extension-table-header";
 
 import { cx } from "class-variance-authority";
 
@@ -21,100 +24,106 @@ const placeholder = Placeholder;
 const tiptapLink = TiptapLink.configure({
   HTMLAttributes: {
     class: cx(
-      "text-muted-foreground underline underline-offset-[3px] hover:text-primary transition-colors cursor-pointer"
+      "text-muted-foreground underline decoration-muted-foreground/40 underline-offset-[3px] hover:text-foreground transition-colors cursor-pointer"
     ),
   },
 });
 
-const tiptapImage = TiptapImage.extend({
-  addProseMirrorPlugins() {
-    return [
-      UploadImagesPlugin({
-        imageClass: cx("opacity-40 rounded-lg border border-stone-200"),
-      }),
-    ];
-  },
-}).configure({
-  allowBase64: true,
-  HTMLAttributes: {
-    class: cx("rounded-lg border border-muted"),
-  },
-});
-
+// Only one "image" extension: UpdatedImage (adds width/height for the
+// resizer). The upload variant was removed along with the unused upload API.
 const updatedImage = UpdatedImage.configure({
   HTMLAttributes: {
-    class: cx("rounded-lg border border-muted"),
+    class: cx("rounded-md"),
   },
 });
 
 const taskList = TaskList.configure({
   HTMLAttributes: {
-    class: cx("not-prose pl-2 "),
+    class: cx("not-prose"),
   },
 });
 const taskItem = TaskItem.configure({
   HTMLAttributes: {
-    class: cx("flex gap-2 items-start my-4"),
+    class: cx("flex gap-2 items-start"),
   },
   nested: true,
 });
 
 const horizontalRule = HorizontalRule.configure({
   HTMLAttributes: {
-    class: cx("mt-4 mb-6 border-t border-muted-foreground"),
+    class: cx("my-3 border-t border-border"),
   },
 });
 
 const starterKit = StarterKit.configure({
   bulletList: {
     HTMLAttributes: {
-      class: cx("list-disc list-outside leading-3 -mt-2"),
+      class: cx("list-disc list-outside"),
     },
   },
   orderedList: {
     HTMLAttributes: {
-      class: cx("list-decimal list-outside leading-3 -mt-2"),
+      class: cx("list-decimal list-outside"),
     },
   },
   listItem: {
     HTMLAttributes: {
-      class: cx("leading-normal -mb-2"),
+      class: cx("leading-normal"),
     },
   },
   blockquote: {
     HTMLAttributes: {
-      class: cx("border-l-4 border-primary"),
+      class: cx("border-l-[3px] border-foreground"),
     },
   },
   codeBlock: {
     HTMLAttributes: {
       class: cx(
-        "rounded-md bg-muted text-muted-foreground border p-5 font-mono font-medium"
+        "rounded-lg bg-sidebar text-foreground px-5 py-4 font-mono text-sm"
       ),
     },
   },
   code: {
     HTMLAttributes: {
-      class: cx("rounded-md bg-muted  px-1.5 py-1 font-mono font-medium"),
+      class: cx("rounded bg-muted px-1.5 py-0.5 font-mono text-[85%] font-normal text-[#EB5757]"),
       spellcheck: "false",
     },
   },
   horizontalRule: false,
   dropcursor: {
-    color: "#DBEAFE",
+    color: "rgba(35, 131, 226, 0.4)",
     width: 4,
   },
   gapcursor: false,
 });
 
+// novel 1.x no longer bundles a Markdown serializer. Notes are stored as
+// Markdown, so the editor needs it to load (setContent) and save (getMarkdown).
+const markdown = Markdown.configure({
+  html: false,
+  transformCopiedText: true,
+  transformPastedText: true,
+});
+
+// Tables, so that imported Word and Markdown tables survive. Notes are saved
+// as Markdown, where a table cell is a single line: cells are limited to one
+// paragraph, otherwise the serializer couldn't write the table back out.
+const table = [
+  Table.configure({ resizable: false }),
+  TableRow,
+  TableHeader.extend({ content: "paragraph" }),
+  TableCell.extend({ content: "paragraph" }),
+];
+
 export const defaultExtensions = [
   starterKit,
   placeholder,
   tiptapLink,
-  tiptapImage,
   updatedImage,
   taskList,
   taskItem,
   horizontalRule,
   aiHighlight,
+  ...table,
+  markdown,
 ];
