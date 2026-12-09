@@ -1,53 +1,34 @@
-import React from "react";
 import { CommandGroup, CommandItem, CommandSeparator } from "../ui/command";
-import { useEditor } from "novel";
 import { Check, TextQuote, TrashIcon } from "lucide-react";
+import { aiMenuRow } from "./ai-selector-commands";
 
 const AICompletionCommands = ({
-  completion,
+  onReplace,
+  onInsertBelow,
   onDiscard,
 }: {
-  completion: string;
+  /** Left out when the text isn't a rewrite of the selection. */
+  onReplace?: () => void;
+  onInsertBelow: () => void;
   onDiscard: () => void;
 }) => {
-  const { editor } = useEditor();
-  if (!editor) return null;
   return (
     <>
       <CommandGroup>
+        {onReplace && (
+          <CommandItem
+            className={aiMenuRow}
+            value="replace"
+            onSelect={onReplace}
+          >
+            <Check className="h-4 w-4 text-muted-foreground" />
+            Replace selection
+          </CommandItem>
+        )}
         <CommandItem
-          className="gap-2 px-4"
-          value="replace"
-          onSelect={() => {
-            const selection = editor.view.state.selection;
-
-            editor
-              .chain()
-              .focus()
-              .insertContentAt(
-                {
-                  from: selection.from,
-                  to: selection.to,
-                },
-                completion
-              )
-              .run();
-          }}
-        >
-          <Check className="h-4 w-4 text-muted-foreground" />
-          Replace selection
-        </CommandItem>
-        <CommandItem
-          className="gap-2 px-4"
+          className={aiMenuRow}
           value="insert"
-          onSelect={() => {
-            const selection = editor.view.state.selection;
-            editor
-              .chain()
-              .focus()
-              .insertContentAt(selection.to + 1, completion)
-              .run();
-          }}
+          onSelect={onInsertBelow}
         >
           <TextQuote className="h-4 w-4 text-muted-foreground" />
           Insert below
@@ -58,8 +39,8 @@ const AICompletionCommands = ({
       <CommandGroup>
         <CommandItem
           onSelect={onDiscard}
-          value="thrash"
-          className="gap-2 px-4"
+          value="discard"
+          className={aiMenuRow}
         >
           <TrashIcon className="h-4 w-4 text-muted-foreground" />
           Discard

@@ -1,5 +1,4 @@
-import { Button } from "@/components/ui/button";
-import { ChevronsLeft, ChevronsRight, Menu } from "lucide-react";
+import { ChevronsRight } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -7,52 +6,27 @@ import {
 } from "@/components/ui/tooltip";
 
 interface ChatControlProps {
-  isCollapsed: boolean;
   onToggleChat: () => void;
 }
 
-export function ChatControl({ isCollapsed, onToggleChat }: ChatControlProps) {
-  if (isCollapsed) {
-    return (
-      <div className="flex justify-center">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="hug"
-              className="p-1 group/expandButton"
-              onClick={onToggleChat}
-            >
-              <Menu className="text-muted-foreground w-6 h-6 group-hover/expandButton:hidden" />
-              <ChevronsLeft className="text-muted-foreground w-6 h-6 hidden group-hover/expandButton:block" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>Open Chat</p>
-          </TooltipContent>
-        </Tooltip>
-      </div>
-    );
-  } else {
-    return (
-      <div className="flex justify-start items-center">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="hug"
-              className="p-1"
-              onClick={onToggleChat}
-            >
-              <ChevronsRight className="opacity-50 h-6 w-6 py-0 px-0" />
-              <h1 className="pr-2 pl-1 font-semibold text-base">Chat</h1>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>Close Chat</p>
-          </TooltipContent>
-        </Tooltip>
-      </div>
-    );
-  }
+const toggleButton =
+  "flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-foreground/[0.07] hover:text-foreground";
+
+/** Closes the chat panel. The chat's own header holds it (see NoteChat). */
+export function ChatControl({ onToggleChat }: ChatControlProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          className={toggleButton}
+          onClick={onToggleChat}
+        >
+          <ChevronsRight className="h-[18px] w-[18px]" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p>Close chat</p>
+      </TooltipContent>
+    </Tooltip>
+  );
 }

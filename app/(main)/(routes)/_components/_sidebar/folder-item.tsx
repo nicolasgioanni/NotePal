@@ -2,14 +2,20 @@
 
 import { cn } from "@/lib/utils";
 import {
-  ChevronDown,
   ChevronRight,
   FilePlus,
+  Folder,
+  FolderOpen,
   FolderPlus,
+  Mic,
   MoreHorizontal,
+  Pencil,
   Plus,
-  TextCursorInput,
+  Smile,
   Trash,
+  Upload,
+  WandSparkles,
+  Zap,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -18,20 +24,27 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
-import { DeleteAlertDialog } from "../delete-alert-dialog";
-import { useState } from "react";
-import { auth } from "@/db/firebase/config";
-import { createFolder, deleteFolder } from "@/db/firebase/folder";
-import { createDocument } from "@/db/firebase/document";
-import { toast } from "sonner";
-import { useAuthState } from "react-firebase-hooks/auth";
+import { NavRowLabel, useInlineRename } from "../nav-row-label";
+import { useMoveTo } from "../move-to";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  useCreateDocument,
+  useCreateFolder,
+  useDeleteItem,
+  useRenameItem,
+  useSetIcon,
+} from "@/hooks/use-mutations";
+import { IconPicker } from "@/components/icon-picker/icon-picker";
+import { ItemIcon } from "@/components/item-icon";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useImport } from "@/hooks/use-import";
+import { useLecture } from "@/hooks/use-lecture";
 
 interface FolderItemProps {
   id: string;
   label: string;
+  icon?: string | null;
   expanded: boolean;
   level?: number;
   onClick?: () => void;
@@ -40,63 +53,44 @@ interface FolderItemProps {
 export const FolderItem = ({
   id,
   label,
+  icon,
   expanded,
   level,
   onClick,
 }: FolderItemProps) => {
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-
+  const createDocument = useCreateDocument();
+  const createFolder = useCreateFolder();
+  const deleteFolder = useDeleteItem("folders");
+  const rename = useInlineRename();
+  const renameFolder = useRenameItem("folders");
+  const moveTo = useMoveTo("folders", id);
   const router = useRouter();
+  const openImport = useImport((store) => store.onOpen);
+  const openLecture = useLecture((store) => store.onOpen);
+  const setIcon = useSetIcon("folders");
+  // The folder's icon turns into the expand chevron on hover, so its picker
+  // opens from the "..." menu instead, once that menu has closed.
+  const [iconPickerOpen, setIconPickerOpen] = useState(false);
+  const openPickerAfterMenu = useRef(false);
 
-  const Icon = expanded ? ChevronDown : ChevronRight;
+  const FolderIcon = expanded ? FolderOpen : Folder;
 
-  const handleDeleteDialogClose = () => {
-    setDeleteDialogOpen(false);
-  };
-
-  const handleDelete = async (id: string) => {
-    toast.promise(deleteFolder(id), {
-      loading: "Deleting folder...",
-      success: "Folder deleted!",
-      error: "Failed to delete folder.",
-    });
+  const handleDelete = (id: string) => {
+    deleteFolder.mutate(id);
   };
 
   const handleCreateFolder = () => {
-    const promise = createFolder({ parentFolderId: id })
-      .then(() => {
-        if (!expanded) {
-          onClick?.();
-        }
-      })
-      .catch((error) => {
-        console.error(error);
-      });
-
-    toast.promise(promise, {
-      loading: "Creating a new folder...",
-      success: "Folder created!",
-      error: "Failed to create a new folder.",
-    });
+    createFolder(id);
+    if (!expanded) {
+      onClick?.();
+    }
   };
 
   const handleCreateDocument = () => {
-    const promise = createDocument({ parentFolderId: id })
-      .then((docId) => {
-        if (!expanded) {
-          onClick?.();
-        }
-        router.push(`/documents/${docId}`);
-      })
-      .catch((error) => {
-        console.error(error);
-      });
-
-    toast.promise(promise, {
-      loading: "Creating a new note...",
-      success: "Note created!",
-      error: "Failed to create a new note.",
-    });
+    createDocument(id);
+    if (!expanded) {
+      onClick?.();
+    }
   };
 
   return (
@@ -104,31 +98,120 @@ export const FolderItem = ({
       <div
         onClick={onClick}
         role="button"
-        style={{ marginLeft: level ? `${level * 14}px` : "0px" }}
-        className={cn(
-          "group py-1.5 px-1.5 flex items-center hover:bg-accent font-medium text-muted-foreground hover:text-primary/80 rounded-md text-sm transition"
-        )}
+        style={{ paddingLeft: `${8 + (level ?? 0) * 14}px` }}
+        className="nav-row group"
       >
-        <Icon className="h-4 w-4 mr-2 shrink-0" />
-        <span className="truncate mr-0.5">{label}</span>
+        {/* Folder icon swaps to a chevron on hover, like Notion's page rows. */}
+        <IconPicker
+          icon={icon}
+          open={iconPickerOpen}
+          onOpenChange={setIconPickerOpen}
+          onChange={(next) => setIcon.mutate({ id, icon: next })}
+        >
+          <span className="relative flex h-[18px] w-[18px] shrink-0 items-center justify-center">
+            <ItemIcon
+              icon={icon}
+              fallback={FolderIcon}
+              className="text-current group-hover:opacity-0"
+            />
+            <ChevronRight
+              className={cn(
+                "absolute h-4 w-4 opacity-0 transition-transform group-hover:opacity-100",
+                expanded && "rotate-90"
+              )}
+            />
+          </span>
+        </IconPicker>
+        <NavRowLabel
+          label={label}
+          renaming={rename.renaming}
+          inputRef={rename.inputRef}
+          onRename={(title) => renameFolder.mutate({ id, title })}
+          onDone={rename.stop}
+        />
         <div
           onClick={(e) => e.stopPropagation()}
-          className="ml-auto flex items-center gap-x-2"
+          // Hidden while renaming so the input gets the whole row.
+          className={cn(
+            "ml-auto flex items-center gap-x-0.5",
+            rename.renaming && "hidden"
+          )}
         >
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                size="hug"
-                variant="ghost"
-                className="opacity-0 group-hover:opacity-100 transition hover:bg-foreground/15 p-[1px] rounded-sm"
+              <button
+                className="nav-row-action"
+                aria-label="Folder actions"
               >
-                <Plus className="h-4 w-4 text-muted-foreground" />
-              </Button>
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
               side="right"
-              className="text-muted-foreground"
+              className="w-48"
+              onCloseAutoFocus={(event) => {
+                rename.onMenuClosed(event);
+                if (openPickerAfterMenu.current) {
+                  openPickerAfterMenu.current = false;
+                  setIconPickerOpen(true);
+                }
+              }}
+            >
+              <DropdownMenuGroup>
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={rename.start}
+                >
+                  <Pencil className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <span>Rename</span>
+                </DropdownMenuItem>
+                {moveTo.menuItem}
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => (openPickerAfterMenu.current = true)}
+                >
+                  <Smile className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <span>{icon ? "Change icon" : "Add icon"}</span>
+                </DropdownMenuItem>
+                {/* From every note in the folder and its subfolders. */}
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => router.push(`/flashcards/create?folder=${id}`)}
+                >
+                  <Zap className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <span>Make flashcards</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => router.push(`/quiz/create?folder=${id}`)}
+                >
+                  <WandSparkles className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <span>Make a quiz</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer focus:text-destructive"
+                  onClick={() => handleDelete(id)}
+                >
+                  <Trash className="mr-2 h-4 w-4" />
+                  <span>Move to trash</span>
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                className="nav-row-action"
+                aria-label="Add inside folder"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              side="right"
+              className="w-48"
               onCloseAutoFocus={(e) => e.preventDefault()}
             >
               <DropdownMenuGroup>
@@ -136,61 +219,36 @@ export const FolderItem = ({
                   className="cursor-pointer"
                   onClick={handleCreateDocument}
                 >
-                  <FilePlus className="mr-2 h-4 w-4" />
-                  <span>Blank Document</span>
+                  <FilePlus className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <span>Blank document</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="cursor-pointer"
                   onClick={handleCreateFolder}
                 >
-                  <div className="flex items-center">
-                    <FolderPlus className="mr-2 h-4 w-4" />
-                    <span>New Folder</span>
-                  </div>
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                size="hug"
-                variant="ghost"
-                className="opacity-0 group-hover:opacity-100 transition hover:bg-foreground/15 p-[1px] rounded-sm"
-              >
-                <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              side="right"
-              className="text-muted-foreground"
-              onCloseAutoFocus={(e) => e.preventDefault()}
-            >
-              <DropdownMenuGroup>
-                <DropdownMenuItem className="cursor-pointer">
-                  <TextCursorInput className="mr-2 h-4 w-4" />
-                  <span>Rename</span>
+                  <FolderPlus className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <span>New folder</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="cursor-pointer group/delete"
-                  onClick={() => setDeleteDialogOpen(true)}
+                  className="cursor-pointer"
+                  onClick={() => openImport(id)}
                 >
-                  <div className="text-muted-foreground flex items-center group-hover/delete:text-red-600 transition">
-                    <Trash className="mr-2 h-4 w-4" />
-                    <span>Delete</span>
-                  </div>
+                  <Upload className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <span>Import</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => openLecture(id)}
+                >
+                  <Mic className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <span>Record lecture</span>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
-      <DeleteAlertDialog
-        open={deleteDialogOpen}
-        onClose={handleDeleteDialogClose}
-        onConfirm={() => handleDelete(id)}
-      />
+      {moveTo.dialog}
     </>
   );
 };
@@ -201,8 +259,11 @@ FolderItem.Skeleton = function FolderItemSkeleton({
   level?: number;
 }) {
   return (
-    <div style={{ paddingLeft: level ? `${level * 12}px` : "0px" }}>
-      <Skeleton className="h-8 w-full" />
+    <div
+      className="flex h-[30px] items-center px-2"
+      style={{ paddingLeft: `${8 + (level ?? 0) * 14}px` }}
+    >
+      <Skeleton className="h-3.5 w-full rounded" />
     </div>
   );
 };

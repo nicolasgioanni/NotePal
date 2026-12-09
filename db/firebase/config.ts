@@ -1,7 +1,19 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getFirestore } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
-import { GoogleAuthProvider } from "firebase/auth";
+import {
+  getFirestore,
+  initializeFirestore,
+  memoryLocalCache,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from "firebase/firestore";
+import {
+  initializeAuth,
+  indexedDBLocalPersistence,
+  type Auth,
+} from "firebase/auth";
+
+// Browser-side Firebase. The browser only *reads* the signed-in user's data
+// (firestore.rules enforce that); all writes go through server actions.
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -13,15 +25,35 @@ const firebaseConfig = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
-const actionCodeSettings = {
-  url: "http://localhost:3000",
-  handleCodeInApp: true,
-};
-
-const googleProvider = new GoogleAuthProvider();
+const isBrowser = typeof window !== "undefined";
 
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
-const db = getFirestore(app);
-const auth = getAuth(app);
 
-export { db, auth, app, actionCodeSettings, googleProvider };
+/**
+ * Firestore with an IndexedDB cache: listeners answer from the cache
+ * straight away (even after a reload, or offline) and sync in the background.
+ */
+const createDb = () => {
+  try {
+    return initializeFirestore(app, {
+      localCache: isBrowser
+        ? persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+        : memoryLocalCache(),
+    });
+  } catch {
+    // Already initialised, e.g. after a hot reload in development.
+    return getFirestore(app);
+  }
+};
+const db = createDb();
+
+/**
+ * Firebase Auth is only used to prove to Firestore who is reading (see
+ * FirebaseAuthSync). Sign-in itself is handled by Auth.js. Initialised with
+ * just IndexedDB persistence so the popup/redirect code isn't bundled.
+ */
+const auth: Auth | null = isBrowser
+  ? initializeAuth(app, { persistence: indexedDBLocalPersistence })
+  : null;
+
+export { db, app, auth };

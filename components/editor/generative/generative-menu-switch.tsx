@@ -1,9 +1,13 @@
 import { EditorBubble, useEditor } from "novel";
-import React, { Fragment, useEffect, type ReactNode } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
+import { Sparkles } from "lucide-react";
 import { Button } from "../ui/button";
 import { AISelector } from "./ai-selector";
-import Magic from "../icons/magic";
-import { removeAIHighlight } from "novel/extensions";
+import { removeAIHighlight } from "novel";
+import { reportGettingStarted } from "@/hooks/use-getting-started";
+import { cn } from "@/lib/utils";
+import { toolbarButton } from "../selectors/toolbar";
+import { wholeWordRange } from "./selection";
 
 interface GenerativeMenuSwitchProps {
   children: ReactNode;
@@ -31,10 +35,12 @@ const GenerativeMenuSwitch = ({
         placement: open ? "bottom-start" : "top",
         onHidden: () => {
           onOpenChange(false);
-          editor?.chain().unsetHighlight().run();
         },
       }}
-      className="flex w-fit max-w-[90vw] overflow-hidden rounded-md border border-muted bg-background shadow-xl"
+      className={cn(
+        "flex w-fit max-w-[90vw] overflow-hidden rounded-lg bg-popover text-popover-foreground shadow-popover",
+        !open && "items-center gap-0.5 p-1"
+      )}
     >
       {open && (
         <AISelector
@@ -45,14 +51,23 @@ const GenerativeMenuSwitch = ({
       {!open && (
         <Fragment>
           <Button
-            className="gap-1 rounded-none text-purple-500"
+            className={cn(toolbarButton, "gap-1.5 font-medium")}
             variant="ghost"
             onClick={() => {
+              // The AI works on whole words: a selection that cuts a word
+              // grows to take in the rest of it, so the highlight shows
+              // exactly what will be rewritten.
+              const { from, to } = editor.state.selection;
+              const range = wholeWordRange(editor.state.doc, from, to);
+              if (range.from !== from || range.to !== to) {
+                editor.commands.setTextSelection(range);
+              }
+              reportGettingStarted("ask-ai");
               onOpenChange(true);
             }}
             size="sm"
           >
-            <Magic className="h-5 w-5" />
+            <Sparkles className="h-4 w-4 text-brand" />
             Ask AI
           </Button>
           {children}

@@ -1,19 +1,15 @@
 "use client";
 
-import { auth, db } from "@/db/firebase/config";
-import { doc, getDoc, setDoc } from "firebase/firestore";
-import { redirect, useRouter } from "next/navigation";
-import { useAuthState } from "react-firebase-hooks/auth";
+import { useRouter } from "next/navigation";
 
 // util imports
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -21,8 +17,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader, Loader2 } from "lucide-react";
-import { useCurrentUser } from "@/hooks/use-current-user";
+import { Loader2 } from "lucide-react";
 import { updateUser } from "@/db/firebase/user";
 import { useSession } from "next-auth/react";
 const formSchema = z.object({
@@ -46,7 +41,7 @@ const OnboardingPage = () => {
     setSendingForm(true);
     await updateUser({ name });
     await session.update();
-    router.push("/documents");
+    router.push("/dashboard");
   };
 
   return (

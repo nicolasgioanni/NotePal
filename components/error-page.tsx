@@ -25,12 +25,12 @@ export const ErrorPage = () => {
           className="hidden dark:block"
         />
       </div>
-      <h1 className="text-3xl font-semibold mb-2">Oh no!</h1>
-      <p className="text-lg text-muted-foreground mb-4">
-        You don&apos;t have access to this page
+      <h1 className="mb-1 text-xl font-semibold">Page not found</h1>
+      <p className="mb-4 text-sm text-muted-foreground">
+        This page doesn&apos;t exist or was deleted.
       </p>
       <Button asChild>
-        <Link href="/dashboard">Back to my content</Link>
+        <Link href="/dashboard">Back to home</Link>
       </Button>
     </div>
   );

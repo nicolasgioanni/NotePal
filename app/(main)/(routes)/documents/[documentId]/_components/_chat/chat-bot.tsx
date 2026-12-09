@@ -1,149 +1,33 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { Loader2, SendHorizonal } from "lucide-react";
-import { useRef, useState } from "react";
-import TextareaAutosize from "react-textarea-autosize";
-import Markdown from "react-markdown";
-import { useChat } from "ai/react";
-import { Message } from "ai";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { useEffect } from "react";
-import { useParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
-import { Chat } from "openai/resources/index.mjs";
 import Link from "next/link";
 
-export function ChatBot() {
-  const inputRef = useRef<HTMLTextAreaElement>(null);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const [isFocused, setIsFocused] = useState(false);
-  const params = useParams();
-  const formRef = useRef<HTMLFormElement>(null);
+// A plain chat bubble with simple Markdown, for small chats that don't use
+// the NotePal AI messages (the note's side chat now does: see note-chat.tsx).
 
-  const {
-    messages,
-    input,
-    handleInputChange,
-    handleSubmit,
-    setMessages,
-    isLoading,
-    error,
-  } = useChat({
-    body: {
-      docId: params.documentId,
-    },
-  });
+type Message = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+};
 
-  useEffect(() => {
-    if (scrollAreaRef.current) {
-      scrollAreaRef.current.scrollTop = scrollAreaRef.current.scrollHeight;
-    }
-  }, [messages]);
-
-  const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsFocused(false);
-    handleSubmit(e);
-  };
-
-  const lastMessageIsUser = messages[messages.length - 1]?.role === "user";
-
+export function ChatMessage({ message: { role, content } }: { message: Message }) {
   return (
-    <div className="w-full h-full flex flex-col justify-between">
+    <div
+      className={cn(
+        "flex",
+        role === "user" ? "justify-end" : "justify-start"
+      )}
+    >
       <div
-        className=" flex flex-col gap-y-2 px-4 overflow-y-auto"
-        ref={scrollAreaRef}
+        className={cn(
+          "min-w-0",
+          role === "user" && "max-w-[85%] rounded-2xl bg-muted px-3.5 py-1.5"
+        )}
       >
-        {messages.map((message) => (
-          <ChatMessage
-            key={message.id}
-            message={message}
-          />
-        ))}
-        {isLoading && lastMessageIsUser && (
-          <ChatMessage
-            message={{
-              id: "loading",
-              role: "assistant",
-              content: "Thinking...",
-            }}
-          />
-        )}
-        {error && (
-          <ChatMessage
-            message={{
-              id: "error",
-              role: "assistant",
-              content: "Something went wrong! Please try again",
-            }}
-          />
-        )}
-      </div>
-      <div className="py-4 px-4 flex">
-        <form
-          className={cn(
-            "flex w-full items-center pl-3 pr-2 py-2 border rounded-md gap-x-1 bg-background shadow-md",
-            isFocused && "outline outline-1"
-          )}
-          onSubmit={handleFormSubmit}
-          ref={formRef}
-        >
-          <TextareaAutosize
-            ref={inputRef}
-            value={input}
-            onChange={handleInputChange}
-            onFocus={() => {
-              setIsFocused(true);
-            }}
-            onBlur={() => {
-              setIsFocused(false);
-            }}
-            placeholder="Ask NotePal anything..."
-            disabled={isLoading}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                formRef.current?.requestSubmit();
-              }
-            }}
-            className="resize-none bg-transparent w-full max-h-64 outline-none placeholder-shown:truncate"
-          />
-          <div className="flex h-full items-end">
-            <Button
-              className="p-2"
-              size="hug"
-              variant="ghost"
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <SendHorizonal className="h-5 w-5" />
-              )}
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-function ChatMessage({ message: { role, content } }: { message: Message }) {
-  return (
-    <div className="border rounded-md">
-      <div className="px-3 py-2">
-        <div
-          className={cn(
-            "font-semibold mb-1",
-            role === "user" ? "text-muted-foreground" : "text-blue-500"
-          )}
-        >
-          {role === "user" ? "You" : "NotePal"}
-        </div>
-        <div className="prose-sm w-full dark:prose-invert prose-headings:text-lg prose-headings:font-semibold">
+        <div className="prose-sm w-full leading-normal prose-headings:text-base prose-headings:font-semibold prose-p:my-1 prose-ul:my-1 prose-ul:pl-5">
           <ReactMarkdown
             components={{
               a: ({ node, ref, ...props }) => (
@@ -168,7 +52,7 @@ function ChatMessage({ message: { role, content } }: { message: Message }) {
               code: ({ node, ...props }) => (
                 <code
                   {...props}
-                  className="bg-accent p-1 rounded-md"
+                  className="rounded bg-muted px-1 py-0.5 text-[85%]"
                 />
               ),
             }}

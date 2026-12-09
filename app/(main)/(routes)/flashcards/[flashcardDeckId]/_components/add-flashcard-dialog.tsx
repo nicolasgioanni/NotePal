@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dialog";
 import {
   Drawer,
-  DrawerClose,
   DrawerContent,
   DrawerDescription,
   DrawerFooter,
@@ -21,13 +20,11 @@ import {
   DrawerTrigger,
 } from "@/components/ui/drawer";
 import { Button } from "@/components/ui/button";
-import { Loader2, Plus } from "lucide-react";
 import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
 import { useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
-import { createFlashcard } from "@/db/firebase/flashcards";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useFlashcardMutations } from "@/hooks/use-mutations";
 
 interface AddFlashcardButtonProps {
   initialData: FlashcardDeck;
@@ -41,29 +38,19 @@ export const AddFlashcardDialog = ({
   const [frontValue, setFrontValue] = useState("");
   const [backValue, setBackValue] = useState("");
   const [isOpen, setIsOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 768px)");
+  const { add } = useFlashcardMutations(initialData.id ?? "");
 
-  const handleAddFlashcard = async () => {
+  const handleAddFlashcard = () => {
     if (!initialData.id) return;
-    setIsSubmitting(true);
-    // Create a new flashcard
-    await createFlashcard(initialData.id, {
+    add({
       back: backValue,
       front: frontValue,
-    })
-      .then(() => {
-        // Reset the form
-        setFrontValue("");
-        setBackValue("");
-        setIsOpen(false);
-      })
-      .catch((error) => {
-        console.error(error);
-      })
-      .finally(() => {
-        setIsSubmitting(false);
-      });
+    });
+    // Reset the form
+    setFrontValue("");
+    setBackValue("");
+    setIsOpen(false);
   };
 
   if (!isDesktop)
@@ -96,7 +83,6 @@ export const AddFlashcardDialog = ({
                 placeholder="eg. 'Spider-man's real name'"
                 className="resize-none"
                 value={frontValue}
-                disabled={isSubmitting}
                 onChange={(e) => {
                   setFrontValue(e.target.value);
                 }}
@@ -114,7 +100,6 @@ export const AddFlashcardDialog = ({
                 placeholder="eg. 'Peter Parker'"
                 className="resize-none"
                 value={backValue}
-                disabled={isSubmitting}
                 onChange={(e) => {
                   setBackValue(e.target.value);
                 }}
@@ -125,19 +110,12 @@ export const AddFlashcardDialog = ({
             <Button
               type="submit"
               className="w-full gap-x-1.5"
-              disabled={!frontValue || !backValue || isSubmitting}
-              onClick={async () => {
-                await handleAddFlashcard();
+              disabled={!frontValue || !backValue}
+              onClick={() => {
+                handleAddFlashcard();
               }}
             >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Adding</span>
-                </>
-              ) : (
-                "Add"
-              )}
+              Add
             </Button>
           </DrawerFooter>
         </DrawerContent>
@@ -171,7 +149,6 @@ export const AddFlashcardDialog = ({
               placeholder="eg. 'Spider-man's real name'"
               className="resize-none"
               value={frontValue}
-              disabled={isSubmitting}
               onChange={(e) => {
                 setFrontValue(e.target.value);
               }}
@@ -189,7 +166,6 @@ export const AddFlashcardDialog = ({
               placeholder="eg. 'Peter Parker'"
               className="resize-none"
               value={backValue}
-              disabled={isSubmitting}
               onChange={(e) => {
                 setBackValue(e.target.value);
               }}
@@ -200,19 +176,12 @@ export const AddFlashcardDialog = ({
           <Button
             type="submit"
             className="w-full gap-x-1.5"
-            disabled={!frontValue || !backValue || isSubmitting}
-            onClick={async () => {
-              await handleAddFlashcard();
+            disabled={!frontValue || !backValue}
+            onClick={() => {
+              handleAddFlashcard();
             }}
           >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Adding</span>
-              </>
-            ) : (
-              "Add"
-            )}
+            Add
           </Button>
         </DialogFooter>
       </DialogContent>

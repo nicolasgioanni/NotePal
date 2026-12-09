@@ -1,20 +1,9 @@
-import { MobileSidebarButton } from "@/components/mobile-sidebar-button";
-import { DashboardBody } from "./_components/dashboard-body";
-import { DashboardTitle } from "./_components/dashboard-title";
+import { currentUser } from "@/lib/auth";
+import { HomeScreen } from "./_components/home-screen";
 
-export default function DashboardPage() {
-  return (
-    <div className="w-full h-full px-6 py-5 overflow-y-auto">
-      <div className="flex justify-center">
-        <div className="h-full w-full max-w-4xl">
-          <div className="flex gap-x-5">
-            <MobileSidebarButton />
-            <DashboardTitle />
-          </div>
+export default async function DashboardPage() {
+  const user = await currentUser();
+  const firstName = user?.name?.trim().split(/\s+/)[0];
 
-          <DashboardBody />
-        </div>
-      </div>
-    </div>
-  );
+  return <HomeScreen firstName={firstName} />;
 }

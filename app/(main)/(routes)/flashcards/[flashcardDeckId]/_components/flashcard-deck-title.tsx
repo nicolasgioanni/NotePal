@@ -2,7 +2,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { updateFlashcardDeck } from "@/db/firebase/flashcards";
+import { useRenameItem } from "@/hooks/use-mutations";
 import { FlashcardDeck } from "@/models/types";
 import { useEffect, useRef, useState } from "react";
 
@@ -16,6 +16,7 @@ export const FlashcardDeckTitle = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [title, setTitle] = useState("");
+  const renameFlashcardDeck = useRenameItem("flashcardDecks");
 
   useEffect(() => {
     if (initialData) {
@@ -23,17 +24,12 @@ export const FlashcardDeckTitle = ({
     }
   }, [initialData]);
 
-  const setFlashcardDeckTitle = async (title: string) => {
+  const setFlashcardDeckTitle = (title: string) => {
     if (!initialData || !initialData.id) return;
     if (title.trim() === "") title = "Untitled";
     setTitle(title);
 
-    await updateFlashcardDeck(initialData.id, { title: title }).catch(
-      (error) => {
-        console.error("Error updating flashcard deck title: ", error);
-        setTitle(initialData.title);
-      }
-    );
+    renameFlashcardDeck.mutate({ id: initialData.id, title: title });
   };
 
   const enableInput = () => {
@@ -81,14 +77,14 @@ export const FlashcardDeckTitle = ({
           onChange={onChange}
           onKeyDown={onKeyDown}
           value={title}
-          className="focus-visible:ring-transparent h-11 text-3xl font-semibold px-1.5 py-1"
+          className="-ml-1.5 h-12 text-[32px] font-bold leading-tight tracking-[-0.01em] border-transparent px-1.5 py-1 shadow-none focus-visible:border-transparent focus-visible:ring-0"
         />
       ) : (
         <Button
           onClick={enableInput}
           variant="ghost"
           size="hug"
-          className="px-1.5 py-1 text-3xl font-semibold"
+          className="-ml-1.5 h-auto min-h-12 justify-start whitespace-normal text-[32px] font-bold leading-tight tracking-[-0.01em] px-1.5 py-1 hover:bg-foreground/[0.055]"
         >
           <span className="text-wrap text-left">{title}</span>
         </Button>
@@ -99,8 +95,8 @@ export const FlashcardDeckTitle = ({
 
 FlashcardDeckTitle.Skeleton = function FlashcardDeckTitleSkeleton() {
   return (
-    <div className="text-3xl font-semibold">
-      <Skeleton className="h-11 w-40 rounded-lg" />
+    <div>
+      <Skeleton className="h-12 w-64 rounded-lg" />
     </div>
   );
 };

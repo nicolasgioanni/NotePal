@@ -1,23 +1,14 @@
-import { Separator } from "@/components/ui/separator";
 import { ChatControl } from "./chat-control";
-import { ChatContent } from "./chat-content";
-import { Document } from "@/models/types";
+import { NoteChat } from "./note-chat";
 
 interface ChatBarProps {
-  isChatCollapsed: boolean;
   onToggleChat: () => void;
 }
 
-export function ChatBar({ isChatCollapsed, onToggleChat }: ChatBarProps) {
+export function ChatBar({ onToggleChat }: ChatBarProps) {
   return (
-    <>
-      <div className="px-4">
-        <ChatControl
-          isCollapsed={isChatCollapsed}
-          onToggleChat={onToggleChat}
-        />
-      </div>
-      <ChatContent isCollapsed={isChatCollapsed} />
-    </>
+    <div className="min-h-0 flex-1">
+      <NoteChat trailing={<ChatControl onToggleChat={onToggleChat} />} />
+    </div>
   );
 }

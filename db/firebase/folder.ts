@@ -1,124 +1,43 @@
 "use server";
 
-import { currentUser } from "@/lib/auth";
+import { requireUserId } from "@/lib/auth";
+import { userRef } from "@/lib/firebase-admin";
+import { createFolderFor } from "@/lib/workspace";
 import { FolderCreateData, FolderUpdateData } from "@/models/types";
 
-import { db } from "@/db/firebase/config";
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  query,
-  updateDoc,
-  where,
-  writeBatch,
-} from "firebase/firestore";
-import { getUserById } from "./user";
-
 export const createFolder = async (data?: FolderCreateData) => {
-  const user = await currentUser();
-
-  if (!user) {
-    throw new Error("Authentication required to create folders.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  const defaultData = {
-    title: data?.title || "Untitled",
-    userId: user.id,
-    parentFolderId: data?.parentFolderId || null,
-    createdAt: new Date(),
-  };
-
-  // Create a new document in the documents collection for the user in the users collection
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const foldersCollectionRef = collection(userDocRef, "folders");
-    const docRef = await addDoc(foldersCollectionRef, defaultData);
-    return docRef.id;
-  } catch (error) {
-    throw new Error("Failed to create a new folder");
-  }
+  return createFolderFor(await requireUserId(), data);
 };
 
-export const updateFolder = async (docId: string, data: FolderUpdateData) => {
-  const user = await currentUser();
-  if (!user) {
-    throw new Error("Authentication required to create documents.");
-  }
+export const updateFolder = async (folderId: string, data: FolderUpdateData) => {
+  const userId = await requireUserId();
 
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
+  const update: FolderUpdateData = {};
+  if (data.title !== undefined) update.title = data.title;
+  if (data.parentFolderId !== undefined)
+    update.parentFolderId = data.parentFolderId;
 
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const folderRef = doc(userDocRef, "folders", docId);
-    await updateDoc(folderRef, { ...data });
-  } catch (error) {
-    throw new Error("Failed to update the folder");
-  }
+  await userRef(userId).collection("folders").doc(folderId).update({ ...update });
 };
 
-export const deleteFolder = async (folderId: string): Promise<void> => {
-  const user = await currentUser();
-  if (!user) {
-    throw new Error("Authentication required to delete folders.");
+/**
+ * Renames one of the signed-in user's folders. Only the title can change
+ * here, and `update` fails if the folder doesn't exist, so this can't create
+ * a folder or touch another user's.
+ */
+export const renameFolder = async (folderId: string, title: string) => {
+  const userId = await requireUserId();
+
+  if (typeof folderId !== "string" || !folderId || folderId.includes("/")) {
+    throw new Error("Invalid folder.");
   }
-  if (!user.id) {
-    throw new Error("User ID is required");
+  const name = typeof title === "string" ? title.trim() : "";
+  if (!name || name.length > 200) {
+    throw new Error("Invalid folder name.");
   }
-  const userRef = doc(db, "users", user.id);
-  const folderRef = doc(userRef, "folders", folderId);
 
-  const batch = writeBatch(db);
-
-  const recursiveDelete = async (folderId: string) => {
-    // Handle subfolders
-    const subFoldersQuery = query(
-      collection(userRef, "folders"),
-      where("parentFolderId", "==", folderId)
-    );
-    const subFoldersSnapshot = await getDocs(subFoldersQuery);
-    for (const folderDoc of subFoldersSnapshot.docs) {
-      await recursiveDelete(folderDoc.id); // Recursive call for subfolders
-      batch.delete(folderDoc.ref);
-    }
-
-    // Handle documents in the folder
-    const documentsQuery = query(
-      collection(userRef, "documents"),
-      where("parentFolderId", "==", folderId)
-    );
-    const documentsSnapshot = await getDocs(documentsQuery);
-    documentsSnapshot.docs.forEach((doc) => {
-      batch.delete(doc.ref);
-    });
-
-    batch.delete(folderRef);
-  };
-
-  await recursiveDelete(folderId);
-  await batch.commit().catch((error) => {
-    throw new Error(
-      "Failed to delete folder and its contents: " + error.message
-    );
-  });
+  await userRef(userId)
+    .collection("folders")
+    .doc(folderId)
+    .update({ title: name });
 };

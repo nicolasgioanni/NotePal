@@ -5,6 +5,7 @@ import {
   Heading2,
   Heading3,
   TextQuote,
+  List,
   ListOrdered,
   TextIcon,
   Code,
@@ -16,6 +17,7 @@ import { EditorBubbleItem, useEditor } from "novel";
 import { Popover } from "@radix-ui/react-popover";
 import { PopoverContent, PopoverTrigger } from "../ui/popover";
 import { Button } from "../ui/button";
+import { toolbarButton, toolbarMenuRow } from "./toolbar";
 
 export type SelectorItem = {
   name: string;
@@ -65,7 +67,7 @@ const items: SelectorItem[] = [
   },
   {
     name: "Bullet List",
-    icon: ListOrdered,
+    icon: List,
     command: (editor) =>
       editor?.chain().focus().clearNodes().toggleBulletList().run(),
     isActive: (editor) => editor?.isActive("bulletList") || false,
@@ -111,24 +113,24 @@ export const NodeSelector = ({ open, onOpenChange }: NodeSelectorProps) => {
       open={open}
       onOpenChange={onOpenChange}
     >
-      <PopoverTrigger
-        asChild
-        className="gap-2 rounded-none border-none hover:bg-accent focus:ring-0"
-      >
+      <PopoverTrigger asChild>
         <Button
           size="sm"
           variant="ghost"
-          className="gap-2"
+          className={toolbarButton}
         >
-          <span className="whitespace-nowrap text-sm">{activeItem.name}</span>
-          <ChevronDown className="h-4 w-4" />
+          <span className="whitespace-nowrap">{activeItem.name}</span>
+          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        sideOffset={5}
+        sideOffset={8}
         align="start"
-        className="w-48 p-1"
+        className="w-52 p-1"
       >
+        <p className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+          Turn into
+        </p>
         {items.map((item, index) => (
           <EditorBubbleItem
             key={index}
@@ -136,15 +138,15 @@ export const NodeSelector = ({ open, onOpenChange }: NodeSelectorProps) => {
               item.command(editor);
               onOpenChange(false);
             }}
-            className="flex cursor-pointer items-center justify-between rounded-sm px-2 py-1 text-sm hover:bg-accent"
+            className={toolbarMenuRow}
           >
-            <div className="flex items-center space-x-2">
-              <div className="rounded-sm border p-1">
-                <item.icon className="h-3 w-3" />
-              </div>
+            <div className="flex items-center gap-x-2.5">
+              <item.icon className="h-4 w-4 text-muted-foreground" />
               <span>{item.name}</span>
             </div>
-            {activeItem.name === item.name && <Check className="h-4 w-4" />}
+            {activeItem.name === item.name && (
+              <Check className="h-4 w-4 text-muted-foreground" />
+            )}
           </EditorBubbleItem>
         ))}
       </PopoverContent>

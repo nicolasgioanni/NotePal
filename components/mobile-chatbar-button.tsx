@@ -1,22 +1,17 @@
 "use client";
 import {
   Sheet,
-  SheetClose,
   SheetContent,
-  SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Menu } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
-import { ChatContent } from "@/app/(main)/(routes)/documents/[documentId]/_components/_chat/chat-content";
+import { NoteChat } from "@/app/(main)/(routes)/documents/[documentId]/_components/_chat/note-chat";
 
 export const MobileChatbarButton = () => {
   const isDesktop = useMediaQuery("(min-width: 768px)");
@@ -38,21 +33,22 @@ export const MobileChatbarButton = () => {
           <Button
             size="hug"
             variant="ghost"
-            className="p-1 text-muted-foreground"
+            className="h-7 w-7 text-muted-foreground hover:bg-foreground/[0.07]"
           >
-            <Menu className="w-6 h-6" />
+            <MessageCircle className="h-[18px] w-[18px]" />
           </Button>
         </SheetTrigger>
         <SheetContent
           side="right"
-          className="sm:max-w-full w-2/3 pb-8 px-0"
+          className="flex w-[85%] flex-col gap-0 p-0 sm:max-w-md"
           onCloseAutoFocus={(e) => e.preventDefault()}
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
-          <SheetHeader className="px-6">
+          <SheetHeader className="sr-only">
             <SheetTitle>Chat</SheetTitle>
           </SheetHeader>
-          <ChatContent isCollapsed={false} />
+          {/* The space at the end of the header is for the close button. */}
+          <NoteChat trailing={<div className="w-7" />} />
         </SheetContent>
       </Sheet>
     </div>

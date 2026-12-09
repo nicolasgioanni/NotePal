@@ -1,31 +1,26 @@
 "use client";
 
-import { Quiz } from "@/models/types";
-
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 
-import { AddQuestionDialog } from "./add-question-dialog";
+import { QuestionDialog } from "./question-dialog";
 
 interface AddQuestionButtonProps {
-  initialData: Quiz;
+  quizId: string;
 }
 
-export const AddQuestionButton = ({ initialData }: AddQuestionButtonProps) => {
-  const button = (
-    <Button
-      variant="ghost"
-      size="hug"
-      className="p-1 text-muted-foreground hover:text-primary/80"
-    >
-      <Plus className="w-5 h-5" />
-    </Button>
-  );
-
-  return (
-    <AddQuestionDialog
-      initialData={initialData}
-      button={button}
-    />
-  );
-};
+export const AddQuestionButton = ({ quizId }: AddQuestionButtonProps) => (
+  <QuestionDialog
+    quizId={quizId}
+    trigger={
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-7 gap-x-1 px-2 text-muted-foreground hover:bg-foreground/[0.07] hover:text-foreground"
+      >
+        <Plus className="h-4 w-4" />
+        Add question
+      </Button>
+    }
+  />
+);

@@ -1,63 +1,35 @@
-import { useEffect, useState } from "react";
-import { useAuthState } from "react-firebase-hooks/auth";
-import {
-  collection,
-  query,
-  where,
-  onSnapshot,
-  doc,
-  setDoc,
-} from "firebase/firestore";
-import { db } from "@/db/firebase/config";
-import { auth } from "@/db/firebase/config";
-import { Document, Folder } from "@/models/types";
-import {
-  FilePlus,
-  FolderPlus,
-  Plus,
-  PlusCircle,
-  Search,
-  Trash,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
+import { Plus } from "lucide-react";
 import { DocumentsList } from "../documents-list";
-import { cn } from "@/lib/utils";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Separator } from "@/components/ui/separator";
-import { useSearch } from "@/hooks/use-search";
-import { useRouter } from "next/navigation";
-import { defaultEditorContent } from "@/lib/content";
-import { createFolder } from "@/db/firebase/folder";
-import { createDocument } from "@/db/firebase/document";
+import { AddButton } from "../add-button";
+import { FavoritesSection } from "./favorites-section";
+import { InsightsSection } from "./insights-section";
+import { SidebarSection } from "./sidebar-section";
 
-interface SidebarContentProps {
-  isCollapsed: boolean;
-}
-
-export function SidebarContent({ isCollapsed }: SidebarContentProps) {
-  const search = useSearch();
-  const router = useRouter();
-
+export function SidebarContent() {
   return (
-    <div className={cn("flex flex-col gap-y-2", isCollapsed && "hidden")}>
-      <span className="text-muted-foreground truncate font-medium text-sm">
-        Documents
-      </span>
-      <Separator />
-      <div className="overflow-y-auto">
-        <DocumentsList />
+    <div className="flex flex-col gap-y-[3px]">
+      <FavoritesSection />
+      <InsightsSection />
+      {/* The guided tour's "Your pages" step points at this. */}
+      <div data-gs="tree">
+        <SidebarSection
+          id="documents"
+          label="Documents"
+          action={
+            <AddButton
+              button={
+                <button
+                  className="nav-row-action"
+                  aria-label="Add to documents"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              }
+            />
+          }
+        >
+          <DocumentsList />
+        </SidebarSection>
       </div>
     </div>
   );

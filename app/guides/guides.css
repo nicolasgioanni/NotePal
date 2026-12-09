@@ -1,0 +1,6 @@
+/* The guides reuse the docs' article styles (docs.css). They have one bar
+   above the page where the docs have two, so a heading that is linked to
+   stops closer to the top. */
+.guides .docs-content :is(h2, h3)[id] {
+  scroll-margin-top: 5.5rem;
+}

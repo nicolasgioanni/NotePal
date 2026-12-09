@@ -1,41 +1,57 @@
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { correctAnswers, questionType } from "@/lib/quiz";
+import { cn } from "@/lib/utils";
 import { Quiz } from "@/models/types";
+import { QuestionTypeBadge } from "../../_components/question-type-badge";
 import { EditQuestionButton } from "./edit-question-button";
 
 interface QuestionListProps {
   initialData: Quiz;
+  /** When false the answers are blurred, so the list doesn't spoil the quiz. */
+  showAnswers: boolean;
 }
 
-export const QuestionList = ({ initialData }: QuestionListProps) => {
+export const QuestionList = ({
+  initialData,
+  showAnswers,
+}: QuestionListProps) => {
   if (!initialData.id) return <QuestionList.Skeleton />;
 
   const { questions, id } = initialData;
 
   return (
-    <div className="flex flex-col gap-y-4">
-      {questions.map((question) => (
+    <div className="flex flex-col divide-y overflow-hidden rounded-lg border">
+      {questions.map((question, index) => (
         <div
           key={question.id}
-          className="p-6 border rounded-lg flex shadow-md group"
+          className="group flex gap-x-3 px-4 py-3 transition-colors hover:bg-sidebar"
         >
-          <div className="flex w-full">
-            <h3 className="text-sm sm:text-base md:text-lg font-medium w-1/2 text-primary/80 text-wrap">
+          <span className="w-5 shrink-0 pt-0.5 text-right text-xs tabular-nums text-muted-foreground">
+            {index + 1}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col gap-y-1">
+            <h3 className="whitespace-pre-wrap break-words text-sm font-medium">
               {question.question}
             </h3>
-            <Separator
-              orientation="vertical"
-              className="mx-4"
-            />
-            <p className="text-sm sm:text-base md:text-lg text-muted-foreground w-1/2 content ">
-              {question.answer}
+            <p
+              aria-hidden={!showAnswers}
+              className={cn(
+                "break-words text-sm text-muted-foreground transition-[filter] duration-200 motion-reduce:transition-none",
+                !showAnswers && "select-none blur-[5px]"
+              )}
+            >
+              {correctAnswers(question).join(", ")}
             </p>
-            <div className="flex items-start gap-x-1 ml-1 ">
-              <EditQuestionButton
-                quizId={id}
-                question={question}
-              />
-            </div>
+            <QuestionTypeBadge
+              type={questionType(question)}
+              className="mt-1 self-start"
+            />
+          </div>
+          <div className="-my-1 flex items-start opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 max-md:opacity-100">
+            <EditQuestionButton
+              quizId={id}
+              question={question}
+            />
           </div>
         </div>
       ))}
@@ -45,10 +61,10 @@ export const QuestionList = ({ initialData }: QuestionListProps) => {
 
 QuestionList.Skeleton = function QuestionListSkeleton() {
   return (
-    <div className="flex flex-col gap-y-4 mt-4">
-      <Skeleton className="h-[78px] w-full" />
-      <Skeleton className="h-[78px] w-full" />
-      <Skeleton className="h-[78px] w-full" />
+    <div className="mt-4 flex flex-col gap-y-2">
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-11 w-full" />
+      <Skeleton className="h-11 w-full" />
     </div>
   );
 };

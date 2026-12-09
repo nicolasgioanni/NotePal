@@ -3,26 +3,27 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { Document } from "@/models/types";
-import { File, Plus, Loader2, Hash } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { SelectNoteCommand } from "./select-note";
+import { Loader2, Hash } from "lucide-react";
+import { useState } from "react";
+import { NoteSourcePicker, useNoteSource } from "../../../_components/note-source";
 import { Button } from "@/components/ui/button";
-import { GalleryHorizontalEnd, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useAllDocuments } from "@/hooks/use-documents-by-user";
+import { useSettings } from "@/hooks/use-settings";
+import { ModelPicker } from "../../../ai/_components/model-picker";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
+import { QUESTION_TYPES } from "@/lib/quiz";
+import { QuestionType } from "@/models/types";
+import { QUESTION_TYPE_ICONS } from "../../_components/question-type-badge";
 
 const questionQuantityOptions = [
   { value: 0, label: "Auto", icon: Sparkles },
@@ -33,31 +34,43 @@ const questionQuantityOptions = [
 ];
 
 export const Body = () => {
-  const [selectedNote, setSelectedNote] = useState<Document | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
+  // One note, several, or a folder; ?note= or ?folder= in the URL preselects.
+  const source = useNoteSource();
   const [tabValue, setTabValue] = useState("notes");
-  const [questionQuantity, setQuestionQuantity] = useState(
-    questionQuantityOptions.find((option) => option.value === 5)
+  // Starts at the user's default (Settings > NotePal AI) until they pick one.
+  const { settings } = useSettings();
+  const [chosenQuantity, setQuestionQuantity] =
+    useState<(typeof questionQuantityOptions)[number]>();
+  const questionQuantity =
+    chosenQuantity ??
+    questionQuantityOptions.find((option) => option.value === settings.questionCount);
+  // Every type is on to begin with; at least one stays on.
+  const [questionTypes, setQuestionTypes] = useState<QuestionType[]>(
+    QUESTION_TYPES.map(({ type }) => type)
   );
   const [textareaValue, setTextareaValue] = useState("");
-  const { documents, isLoading, error } = useAllDocuments();
   const [isGenerating, setIsGenerating] = useState(false);
   const router = useRouter();
 
+  const toggleType = (type: QuestionType) =>
+    setQuestionTypes((current) =>
+      current.includes(type)
+        ? current.length > 1
+          ? current.filter((value) => value !== type)
+          : current
+        : [...current, type]
+    );
+
   const handleSubmit = async () => {
     setIsGenerating(true);
+    const options = {
+      questionQuantity: questionQuantity?.value,
+      questionTypes,
+    };
     const payload =
       tabValue === "notes"
-        ? {
-            type: "note",
-            noteId: selectedNote?.id,
-            questionQuantity: questionQuantity?.value,
-          }
-        : {
-            type: "custom",
-            topic: textareaValue,
-            questionQuantity: questionQuantity?.value,
-          };
+        ? { ...source.payload, ...options }
+        : { type: "custom", topic: textareaValue, ...options };
 
     const promise = fetch("/api/generate-quiz", {
       method: "POST",
@@ -67,17 +80,21 @@ export const Body = () => {
       body: JSON.stringify(payload),
     })
       .then(async (response) => {
-        setSelectedNote(null);
+        source.setIds([]);
         setTextareaValue("");
         if (!response.ok) {
-          throw new Error("Failed to generate quiz");
+          // Show the server's message (e.g. the usage limit) when it sends one.
+          const body = await response.json().catch(() => ({}));
+          throw new Error(body.error ?? "Failed to generate quiz");
         }
         const data = await response.json();
         const quizId = data.quizId;
         router.push(`/quiz/${quizId}`);
+        return data as { shortened?: boolean };
       })
       .catch((error) => {
-        console.error("Failed to generate quiz");
+        console.error("Failed to generate quiz", error);
+        throw error;
       })
       .finally(() => {
         setIsGenerating(false);
@@ -85,34 +102,21 @@ export const Body = () => {
 
     toast.promise(promise, {
       loading: "Generating quiz...",
-      success: "Quiz created!",
-      error: "Failed to create quiz.",
+      success: (data) =>
+        data.shortened
+          ? "Quiz created. The notes were too long to use in full, so the longest ones were shortened."
+          : "Quiz created!",
+      error: (error: Error) => error.message || "Failed to create quiz.",
     });
   };
 
-  useEffect(() => {
-    if (!isLoading && selectedNote) {
-      // Use find or some to check based on a property, commonly `id`
-      const noteExists = documents.some((doc) => doc.id === selectedNote.id);
-
-      if (!noteExists) {
-        setSelectedNote(null);
-      }
-    }
-  }, [documents, selectedNote, isLoading]);
-
   return (
-    <div className="flex flex-col gap-y-4 mt-4">
-      <SelectNoteCommand
-        onSelect={setSelectedNote}
-        isOpen={searchOpen}
-        setOpen={setSearchOpen}
-      />
+    <div className="mt-6 flex flex-col gap-y-4">
       <Tabs
         defaultValue={tabValue}
         onValueChange={setTabValue}
       >
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList>
           <TabsTrigger value="notes">Notes</TabsTrigger>
           <TabsTrigger value="custom">Custom</TabsTrigger>
         </TabsList>
@@ -120,24 +124,10 @@ export const Body = () => {
           className="mt-4"
           value="notes"
         >
-          <Button
-            variant="ghost"
-            className="w-full border-2 border-dotted h-24 text-muted-foreground"
+          <NoteSourcePicker
+            source={source}
             disabled={isGenerating}
-            onClick={() => setSearchOpen(true)}
-          >
-            {selectedNote ? (
-              <div className="flex items-center justify-center gap-x-2">
-                <File className="w-5 h-5" />
-                <span className="text-lg">{selectedNote.title}</span>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center gap-x-2">
-                <Plus className="w-5 h-5" />
-                <span className="text-lg">Select a note</span>
-              </div>
-            )}
-          </Button>
+          />
         </TabsContent>
         <TabsContent
           className="mt-4"
@@ -146,18 +136,46 @@ export const Body = () => {
           <Textarea
             value={textareaValue}
             onChange={(e) => setTextareaValue(e.target.value)}
-            className="w-full h-24 resize-none focus-visible:ring-primary/50"
+            className="h-24 w-full resize-none rounded-lg"
             placeholder="Type some topic. e.g. 'JavaScript'"
             disabled={isGenerating}
           />
         </TabsContent>
       </Tabs>
-      <div className="w-full flex justify-center gap-x-4">
+      <div className="flex flex-col gap-y-2">
+        <div className="section-label">Question types</div>
+        <div className="flex flex-wrap gap-1.5">
+          {QUESTION_TYPES.map(({ type, label, description }) => {
+            const Icon = QUESTION_TYPE_ICONS[type];
+            const selected = questionTypes.includes(type);
+            return (
+              <button
+                key={type}
+                type="button"
+                role="checkbox"
+                aria-checked={selected}
+                title={description}
+                disabled={isGenerating}
+                onClick={() => toggleType(type)}
+                className={cn(
+                  "flex h-8 items-center gap-x-1.5 rounded-md border border-input px-2.5 text-sm text-muted-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50",
+                  selected &&
+                    "border-brand bg-brand/10 font-medium text-foreground hover:bg-brand/10"
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex w-full flex-wrap items-center gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="outline"
-              className="gap-x-2 text-primary/80 w-[200px]"
+              className="min-w-[140px] justify-start gap-x-2"
               disabled={isGenerating}
             >
               {questionQuantity?.icon && (
@@ -170,36 +188,41 @@ export const Body = () => {
             className="w-[200px]"
             onCloseAutoFocus={(e) => e.preventDefault()}
           >
-            <DropdownMenuLabel className="text-muted-foreground">
+            <DropdownMenuLabel>
               Number of questions
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuGroup className="text-muted-foreground gap-y-1">
+            <DropdownMenuGroup>
               {questionQuantityOptions.map((option) => (
                 <DropdownMenuItem
                   key={option.value}
                   onSelect={() => setQuestionQuantity(option)}
                   className={cn(
-                    "cursor-pointer mt-1",
+                    "cursor-pointer",
                     questionQuantity?.value === option.value &&
-                      "bg-accent text-primary"
+                      "bg-accent font-medium"
                   )}
                 >
-                  <option.icon className="w-4 h-4 mr-2" />
+                  <option.icon className="mr-2 h-4 w-4 text-muted-foreground" />
                   {option.label}
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
+        {/* The model that writes them: the same choice as in the chat. */}
+        <ModelPicker
+          variant="button"
+          disabled={isGenerating}
+        />
         <Button
           disabled={
-            (!selectedNote && tabValue === "notes") ||
+            (source.notes.length === 0 && tabValue === "notes") ||
             (!textareaValue && tabValue === "custom") ||
             isGenerating
           }
           onClick={handleSubmit}
-          className="gap-x-2 w-[200px] hover:ring-1 hover:ring-primary hover:ring-offset-2 transition-all duration-200"
+          className="gap-x-2"
         >
           {isGenerating ? (
             <Loader2 className="w-4 h-4 animate-spin" />

@@ -1,6 +1,6 @@
 "use client";
-import { Button } from "@/components/ui/button";
 import { useSearch } from "@/hooks/use-search";
+import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
 
 interface SearchButtonProps {
@@ -9,24 +9,29 @@ interface SearchButtonProps {
 
 export const SearchButton = ({ variant }: SearchButtonProps) => {
   const search = useSearch();
+  const isField = variant === "outline";
 
   return (
-    <Button
-      size="hug"
-      variant={variant || "ghost"}
-      className="justify-start py-1.5 px-1.5 text-muted-foreground hover:text-primary/80 transition group"
+    <button
+      className={cn(
+        "group",
+        isField
+          ? "flex h-9 w-full items-center gap-2 rounded-lg bg-muted/70 px-3 text-sm text-muted-foreground transition-colors hover:bg-muted"
+          : "nav-row"
+      )}
       onClick={search.onOpen}
+      data-gs="search"
     >
-      <div className="flex justify-between w-full">
-        <div className="flex items-center gap-x-1.5 truncate">
-          <Search className="w-4 h-4 shrink-0" />
-          <span className="truncate">Search</span>
-        </div>
-        <kbd className="group-hover:opacity-0 ml-2 transition pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 text-[10px] font-medium text-muted-foreground">
-          <span className="text-xs">⌘</span>
-          <span className="text-xs">K</span>
-        </kbd>
-      </div>
-    </Button>
+      <Search className={cn(isField && "h-4 w-4 shrink-0")} />
+      <span className="truncate">Search</span>
+      <kbd
+        className={cn(
+          "pointer-events-none ml-auto select-none text-xs font-normal text-muted-foreground/80",
+          !isField && "opacity-0 transition group-hover:opacity-100"
+        )}
+      >
+        ⌘K
+      </kbd>
+    </button>
   );
 };

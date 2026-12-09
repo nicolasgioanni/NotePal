@@ -1,226 +1,97 @@
 "use server";
 
-import { currentUser } from "@/lib/auth";
-import { getUserById } from "./user";
+import { requireUserId } from "@/lib/auth";
+import { adminDb, userRef } from "@/lib/firebase-admin";
+import { LIMITS, parseQuestion } from "@/lib/quiz";
+import { createQuizFor } from "@/lib/workspace";
 import {
-  doc,
-  getDoc,
-  collection,
-  addDoc,
-  updateDoc,
-  deleteDoc,
-} from "firebase/firestore";
-import { db } from "./config";
-import {
-  FlashcardDeck,
-  FlashcardDeckCreateData,
-  FlashcardDeckUpdateData,
-  Flashcard,
-  FlashcardUpdateData,
-  FlashcardCreateData,
-  QuizCreateData,
   Quiz,
+  QuizCreateData,
   QuizUpdateData,
-  QuestionCreateData,
   Question,
+  QuestionCreateData,
   QuestionUpdateData,
 } from "@/models/types";
-import { v4 as uuidv4 } from "uuid";
-import { version } from "os";
-import { deletePracticeQuiz } from "./practice-quiz";
-import { deleteQuizResults } from "./quiz-result";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const quizzes = (userId: string) => userRef(userId).collection("quizzes");
+
+/**
+ * A question in its stored shape. Whatever the client sent is validated and
+ * rebuilt with only the fields its type uses (see parseQuestion).
+ */
+const toQuestion = (id: string, data: unknown): Question => {
+  const parsed = parseQuestion(data);
+  if (!parsed.question) throw new Error(parsed.error);
+  return { id, ...parsed.question };
+};
+
+const questionId = (id?: string) =>
+  id && UUID.test(id) ? id : crypto.randomUUID();
 
 export const createQuiz = async (data: QuizCreateData) => {
-  const user = await currentUser();
-
-  if (!user) {
-    throw new Error("Authentication required to create quiz.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  const quizData = {
-    title: data.title,
-    parentFolderId: data.parentFolderId || null,
-    userId: user.id,
-    createdAt: new Date(),
-    questions: data.questions,
-    version: 0,
-  };
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentsCollectionRef = collection(userDocRef, "quizzes");
-
-    const docRefId = await addDoc(documentsCollectionRef, quizData).then(
-      async (docRef) => {
-        console.log("Quiz written with ID: ", docRef.id);
-
-        return docRef.id;
-      }
-    );
-    return docRefId;
-  } catch (error) {
-    throw new Error("Failed to create a new quiz");
-  }
+  return createQuizFor(await requireUserId(), data);
 };
 
 export const getQuizById = async (quizId: string) => {
-  const user = await currentUser();
-  if (!user) {
-    throw new Error("Authentication required to get quiz.");
+  const userId = await requireUserId();
+
+  const snapshot = await quizzes(userId).doc(quizId).get();
+  if (!snapshot.exists) {
+    throw new Error("Quiz not found");
   }
+  return JSON.stringify(snapshot.data() as Quiz);
+};
 
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
+/**
+ * Read-modify-write of a quiz inside a transaction. Every change bumps
+ * `version`, which records that the questions changed.
+ */
+const editQuiz = async (
+  quizId: string,
+  edit: (questions: Question[]) => Partial<Pick<Quiz, "title" | "questions">>
+) => {
+  const userId = await requireUserId();
+  const ref = quizzes(userId).doc(quizId);
 
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "quizzes", quizId);
-
-    const documentSnapshot = await getDoc(documentRef);
-
-    if (!documentSnapshot.exists()) {
+  await adminDb().runTransaction(async (tx) => {
+    const snapshot = await tx.get(ref);
+    if (!snapshot.exists) {
       throw new Error("Quiz not found");
     }
-
-    const documentData = documentSnapshot.data() as Quiz;
-
-    return JSON.stringify(documentData);
-  } catch (error) {
-    throw new Error("Failed to get quiz");
-  }
+    const quiz = snapshot.data() as Quiz;
+    tx.update(ref, {
+      ...edit(quiz.questions || []),
+      version: (quiz.version || 0) + 1,
+    });
+  });
 };
 
 export const updateQuiz = async (quizId: string, data: QuizUpdateData) => {
-  const user = await currentUser();
-
-  if (!user) {
-    throw new Error("Authentication required to update quiz.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "quizzes", quizId);
-    const docSnapshot = await getDoc(documentRef);
-    if (!docSnapshot.exists()) {
-      throw new Error("Quiz not found");
-    }
-
-    const version = docSnapshot.data().version;
-
-    await updateDoc(documentRef, { ...data, version: version + 1 });
-  } catch (error) {
-    throw new Error("Failed to update the quiz");
-  }
-};
-
-export const deleteQuiz = async (quizId: string) => {
-  const user = await currentUser();
-  if (!user) {
-    throw new Error("Authentication required to delete quiz.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "quizzes", quizId);
-
-    await deleteDoc(documentRef).then(async () => {
-      // delete the practice quiz and all quiz results
-      const deletePractice = deletePracticeQuiz(quizId);
-      const deleteResults = deleteQuizResults(quizId);
-
-      await Promise.all([deletePractice, deleteResults]);
-    });
-  } catch (error) {
-    throw new Error("Failed to delete the quiz");
-  }
+  await editQuiz(quizId, () => ({
+    ...(data.title !== undefined && { title: String(data.title) }),
+    ...(data.questions !== undefined && {
+      questions: data.questions
+        .slice(0, LIMITS.maxQuestions)
+        .map((question) => toQuestion(questionId(question.id), question)),
+    }),
+  }));
 };
 
 export const createQuestion = async (
   quizId: string,
   data: QuestionCreateData
 ) => {
-  const user = await currentUser();
+  // The client may pass the id it already shows optimistically.
+  const question = toQuestion(questionId(data.id), data);
 
-  if (!user) {
-    throw new Error("Authentication required to create question.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  const newQuestionData = {
-    id: uuidv4(),
-    question: data.question,
-    answer: data.answer,
-    false_answers: data.false_answers,
-  };
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "quizzes", quizId);
-    const docSnapshot = await getDoc(documentRef);
-
-    if (!docSnapshot.exists()) {
-      throw new Error("Quiz not found");
+  await editQuiz(quizId, (questions) => {
+    if (questions.length >= LIMITS.maxQuestions) {
+      throw new Error("This quiz is full");
     }
-
-    const currentQuestions = (docSnapshot.data().questions as Question[]) || [];
-
-    const updatedQuestions = [...currentQuestions, newQuestionData];
-
-    const version = docSnapshot.data().version;
-
-    await updateDoc(documentRef, {
-      questions: updatedQuestions,
-      version: version + 1,
-    });
-  } catch (error) {
-    throw new Error("Failed to create the question");
-  }
+    return { questions: [...questions, question] };
+  });
 };
 
 export const updateQuestion = async (
@@ -228,85 +99,18 @@ export const updateQuestion = async (
   questionId: string,
   data: QuestionUpdateData
 ) => {
-  const user = await currentUser();
-
-  if (!user) {
-    throw new Error("Authentication required to update question.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "quizzes", quizId);
-    const docSnapshot = await getDoc(documentRef);
-
-    if (!docSnapshot.exists()) {
-      throw new Error("Quiz not found");
-    }
-
-    const currentQuestions = (docSnapshot.data().questions as Question[]) || [];
-
-    const updatedQuestions = currentQuestions.map((question) => {
-      if (question.id === questionId) {
-        return { ...question, ...data };
-      }
-      return question;
-    });
-
-    const version = docSnapshot.data().version;
-
-    await updateDoc(documentRef, {
-      questions: updatedQuestions,
-      version: version + 1,
-    });
-  } catch (error) {
-    throw new Error("Failed to update the question");
-  }
+  await editQuiz(quizId, (questions) => ({
+    questions: questions.map((question) =>
+      question.id === questionId
+        ? // Changing the type drops the fields the old type used.
+          toQuestion(question.id, { ...question, ...data })
+        : question
+    ),
+  }));
 };
 
 export const deleteQuestion = async (quizId: string, questionId: string) => {
-  const user = await currentUser();
-
-  if (!user) {
-    throw new Error("Authentication required to delete question.");
-  }
-
-  if (!user.id) {
-    throw new Error("User ID is required");
-  }
-
-  const dbUser = await getUserById(user.id);
-
-  if (!dbUser) {
-    throw new Error("User not found");
-  }
-
-  try {
-    const userDocRef = doc(db, "users", user.id);
-    const documentRef = doc(userDocRef, "quizzes", quizId);
-    const docSnapshot = await getDoc(documentRef);
-
-    if (!docSnapshot.exists()) {
-      throw new Error("Quiz not found");
-    }
-
-    const currentQuestions = (docSnapshot.data().questions as Question[]) || [];
-
-    const updatedQuestions = currentQuestions.filter(
-      (question) => question.id !== questionId
-    );
-
-    await updateDoc(documentRef, { questions: updatedQuestions });
-  } catch (error) {
-    throw new Error("Failed to delete the question");
-  }
+  await editQuiz(quizId, (questions) => ({
+    questions: questions.filter((question) => question.id !== questionId),
+  }));
 };

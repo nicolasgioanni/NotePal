@@ -1,30 +1,20 @@
 import OpenAI from "openai";
 
-const apiKey = process.env.OPENAI_API_KEY;
+// gpt-3.5-turbo was shut down by OpenAI on 2026-10-23. Override with
+// OPENAI_MODEL if this one is ever retired too.
+export const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-5.4-mini";
 
-if (!apiKey) {
-  throw new Error(
-    "Missing OPENAI_API_KEY - make sure to add it to your .env file."
-  );
-}
+// Speech to text for recorded lectures.
+export const OPENAI_TRANSCRIBE_MODEL =
+  process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe";
 
-const openai = new OpenAI({ apiKey });
+let client: OpenAI | null = null;
 
-export default openai;
-
-export async function getEmbedding(text: string) {
-  const response = await openai.embeddings.create({
-    model: "text-embedding-ada-002",
-    input: text,
-  });
-
-  const embedding = response.data[0].embedding;
-
-  if (!embedding) {
-    throw new Error("Failed to get embedding");
+// Created lazily so a missing key fails the AI request, not every import.
+export function getOpenAI() {
+  if (!process.env.OPENAI_API_KEY) {
+    throw new Error("Missing OPENAI_API_KEY environment variable.");
   }
-
-  console.log(embedding);
-
-  return embedding;
+  client ??= new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  return client;
 }

@@ -7,7 +7,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { X } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 
 type NavActionsProps = {
   quizId: string;
@@ -21,10 +21,10 @@ export const NavActions = ({ quizId }: NavActionsProps) => {
         <Button
           size="icon"
           variant="ghost"
-          className="text-muted-foreground"
+          className="h-7 w-7 text-muted-foreground"
           onClick={() => router.push(`/quiz/${quizId}`)}
         >
-          <X className="w-6 h-6" />
+          <X className="h-[18px] w-[18px]" />
         </Button>
       </TooltipTrigger>
       <TooltipContent>

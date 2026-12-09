@@ -1,0 +1,34 @@
+rules_version = '2';
+
+// The browser signs in to Firebase with a custom token whose uid is the
+// Auth.js user id (see components/providers/firebase-auth-sync.tsx), and only
+// ever *reads*: every write goes through a server action using the Admin
+// SDK, which isn't subject to these rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // A user's profile and everything under it: notes, folders, flashcard
+    // decks, quizzes, practice sessions and results.
+    match /users/{userId}/{document=**} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    // Everything else is server-only: Auth.js's accounts, sessions and
+    // verification tokens, and the collections that hold secrets or their
+    // hashes: apiKeys (API key hashes), userSecrets (encrypted OpenRouter
+    // keys), and oauthClients, oauthCodes, oauthGrants and oauthTokens (apps
+    // connected to the MCP server).
+    // Feature requests (the public /ideas page) and the votes on them. The
+    // page is public, but the browser never reads these directly: the server
+    // reads them with the Admin SDK and sends only the public fields (no user
+    // ids or emails), and server actions write them. The catch-all below
+    // already closes them; this rule says so explicitly.
+    match /featureRequests/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

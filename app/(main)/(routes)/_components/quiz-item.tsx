@@ -1,13 +1,10 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import {
-  GalleryHorizontalEnd,
   MoreHorizontal,
-  TextCursorInput,
+  Pencil,
   Trash,
   WandSparkles,
-  Zap,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -16,110 +13,129 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
-import { DeleteAlertDialog } from "./delete-alert-dialog";
-import { useState } from "react";
-import { toast } from "sonner";
+import { NavRowIcon } from "./nav-row-icon";
+import { NavRowLabel, useInlineRename } from "./nav-row-label";
+import { FavoriteMenuItem } from "./favorite-menu-item";
+import { useMoveTo } from "./move-to";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
-import { deleteFlashcardDeck } from "@/db/firebase/flashcards";
-import { deleteQuiz } from "@/db/firebase/quiz";
+import { useDeleteItem, useRenameItem } from "@/hooks/use-mutations";
 
 interface QuizItemProps {
   id: string;
   label: string;
+  icon?: string | null;
   active?: boolean;
   level?: number;
   onClick?: () => void;
+  /** Called on hover/focus so the list can prefetch the target page. */
+  onPrefetch?: () => void;
 }
 
 export const QuizItem = ({
   id,
   label,
+  icon,
   active,
   level,
   onClick,
+  onPrefetch,
 }: QuizItemProps) => {
   const Icon = WandSparkles;
 
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const deleteItem = useDeleteItem("quizzes");
+  const rename = useInlineRename();
+  const renameItem = useRenameItem("quizzes");
+  const moveTo = useMoveTo("quizzes", id);
 
-  const handleDeleteDialogClose = () => {
-    setDeleteDialogOpen(false);
-  };
-
-  const handleDelete = async () => {
-    toast.promise(deleteQuiz(id), {
-      loading: "Deleting quiz...",
-      success: "Quiz deleted!",
-      error: "Failed to delete quiz.",
-    });
+  const handleDelete = () => {
+    deleteItem.mutate(id);
   };
 
   return (
     <>
       <div
         onClick={onClick}
+        onMouseEnter={onPrefetch}
+        onFocus={onPrefetch}
         role="button"
-        style={{ marginLeft: level ? `${level * 14}px` : "0px" }}
-        className={cn(
-          "group py-1.5 px-1.5 flex items-center hover:bg-accent font-medium text-muted-foreground hover:text-primary/80 rounded-md text-sm transition",
-          active && "bg-accent text-accent-foreground"
-        )}
+        data-active={!!active}
+        style={{ paddingLeft: `${8 + (level ?? 0) * 14}px` }}
+        className="nav-row group"
       >
-        <Icon className="h-4 w-4 mr-2 shrink-0" />
-        <span className="truncate">{label}</span>
+        <NavRowIcon
+          entity="quizzes"
+          id={id}
+          icon={icon}
+          fallback={Icon}
+        />
+        <NavRowLabel
+          label={label}
+          renaming={rename.renaming}
+          inputRef={rename.inputRef}
+          onRename={(title) => renameItem.mutate({ id, title })}
+          onDone={rename.stop}
+        />
         <div
           onClick={(e) => e.stopPropagation()}
-          className="ml-auto flex items-center"
+          // Hidden while renaming so the input gets the whole row.
+          className={cn(
+            "ml-auto flex items-center",
+            rename.renaming && "hidden"
+          )}
         >
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button
-                size="hug"
-                variant="ghost"
-                className="opacity-0 group-hover:opacity-100 transition hover:bg-foreground/15 p-[1px] rounded-sm ml-0.5"
+              <button
+                className="nav-row-action"
+                aria-label="More actions"
               >
-                <MoreHorizontal className="h-4 w-4 text-muted-foreground" />
-              </Button>
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="start"
               side="right"
-              onCloseAutoFocus={(e) => e.preventDefault()}
-              className="text-muted-foreground"
+              onCloseAutoFocus={rename.onMenuClosed}
+              className="w-52"
             >
               <DropdownMenuGroup>
-                <DropdownMenuItem className="cursor-pointer">
-                  <TextCursorInput className="mr-2 h-4 w-4" />
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={rename.start}
+                >
+                  <Pencil className="mr-2 h-4 w-4 text-muted-foreground" />
                   <span>Rename</span>
                 </DropdownMenuItem>
+                <FavoriteMenuItem
+                  entity="quizzes"
+                  id={id}
+                />
+                {moveTo.menuItem}
                 <DropdownMenuItem
-                  className="cursor-pointer group/delete"
-                  onClick={() => setDeleteDialogOpen(true)}
+                  className="cursor-pointer focus:text-destructive"
+                  onClick={handleDelete}
                 >
-                  <div className="text-muted-foreground flex items-center group-hover/delete:text-red-600 transition">
-                    <Trash className="mr-2 h-4 w-4" />
-                    <span>Delete</span>
-                  </div>
+                  <Trash className="mr-2 h-4 w-4" />
+                  <span>Move to trash</span>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       </div>
-      <DeleteAlertDialog
-        open={deleteDialogOpen}
-        onClose={handleDeleteDialogClose}
-        onConfirm={handleDelete}
-      />
+      {moveTo.dialog}
     </>
   );
 };
 
 QuizItem.Skeleton = function QuizItemSkeleton({ level }: { level?: number }) {
   return (
-    <div style={{ paddingLeft: level ? `${level * 12}px` : "0px" }}>
-      <Skeleton className="h-8 w-full" />
+    <div
+      className="flex h-[30px] items-center px-2"
+      style={{ paddingLeft: `${8 + (level ?? 0) * 14}px` }}
+    >
+      <Skeleton className="h-3.5 w-full rounded" />
     </div>
   );
 };
